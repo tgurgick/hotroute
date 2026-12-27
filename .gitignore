@@ -1,0 +1,6 @@
+target/
+.hotroute/
+*.sqlite
+*.sqlite-*
+.env
+.DS_Store

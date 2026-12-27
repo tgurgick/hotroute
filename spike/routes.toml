@@ -1,0 +1,15 @@
+schema_version = 1
+[llm_clients.agentgateway]
+format = "openai_chat"
+base_url = "http://127.0.0.1:4700/v1"
+[targets.capable]
+id = "mock-large"
+llm_client = "agentgateway"
+[targets.efficient]
+id = "mock-small"
+llm_client = "agentgateway"
+[routes.sy]
+id = "sy"
+type = "auto"
+capable_target = "capable"
+efficient_target = "efficient"

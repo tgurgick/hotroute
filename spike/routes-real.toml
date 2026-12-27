@@ -1,0 +1,31 @@
+schema_version = 1
+[llm_clients.agentgateway]
+format = "openai_chat"
+base_url = "http://127.0.0.1:4700/v1"
+[targets.haiku]
+id = "claude-haiku-5-5"
+llm_client = "agentgateway"
+[targets.sonnet]
+id = "claude-sonnet-5-6"
+llm_client = "agentgateway"
+[targets.mini]
+id = "gpt-5.4-mini"
+llm_client = "agentgateway"
+[targets.gpt55]
+id = "gpt-5.5"
+llm_client = "agentgateway"
+[routes.hr-claude]
+id = "hr-claude"
+type = "auto"
+capable_target = "sonnet"
+efficient_target = "haiku"
+[routes.hr-openai]
+id = "hr-openai"
+type = "auto"
+capable_target = "gpt55"
+efficient_target = "mini"
+[routes.hr-cross]
+id = "hr-cross"
+type = "auto"
+capable_target = "sonnet"
+efficient_target = "mini"

@@ -1,0 +1,61 @@
+# hotroute example config. Copy to hotroute.toml and edit.
+# This one file is the route table. Save it while hotroute is running and the
+# next turn uses the new routes; a file with a mistake is rejected and the
+# previous table stays in force.
+
+[server]
+listen = "127.0.0.1:4710"
+data_dir = ".hotroute"
+# "metadata" stores what was decided and why, but no prompt content.
+# "content" also stores each request so it can be rerun later.
+capture = "metadata"
+
+[gateway]
+# Path to the agentgateway binary (or set HOTROUTE_GATEWAY).
+binary = "agentgateway"
+port = 4700
+admin_port = 15900
+
+# Models the gateway can reach. Keys are read by the gateway from the named
+# environment variable; hotroute never sees them.
+# input_price / output_price (USD per million tokens) are optional; they are
+# used for cost only when the gateway cannot price the model itself.
+[models.haiku]
+provider = "anthropic"
+model = "claude-haiku-5-5"
+api_key_env = "ANTHROPIC_API_KEY"
+
+[models.sonnet]
+provider = "anthropic"
+model = "claude-sonnet-5-6"
+api_key_env = "ANTHROPIC_API_KEY"
+
+[models.mini]
+provider = "openAI"
+model = "gpt-5.4-mini"
+api_key_env = "OPENAI_API_KEY"
+
+# Routes are the model names a harness asks for.
+
+# Start on the efficient model; move to the capable one when the work shows
+# signs of trouble (for example repeated tool failures).
+[routes.auto]
+engine = "libsy"
+algorithm = "auto"
+efficient = ["haiku"]
+capable = ["sonnet"]
+
+# A fixed name for one model.
+[routes.fast]
+engine = "alias"
+model = "mini"
+
+# A model fixed for one kind of work on a route wins over the engine.
+# `hotroute apply` writes these; `hotroute undo` removes the latest.
+# [routes.auto.by_task]
+# docs = "haiku"
+
+# Optional: a model that compares rerun answers with the originals.
+# Without it, answers are compared by the action they take.
+# [judge]
+# model = "sonnet"
