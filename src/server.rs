@@ -32,6 +32,9 @@ struct DecisionCall {
     path: String,
     /// The request body the harness sent.
     request: Value,
+    /// Protocol headers a replay needs, such as `anthropic-beta`.
+    #[serde(default)]
+    protocol: std::collections::BTreeMap<String, String>,
 }
 
 pub fn router(app: App) -> Router {
@@ -209,8 +212,9 @@ async fn decision(
     turn.ts = ts;
     turn.trace_id = trace_id(&headers);
     turn.features = Some(feats.clone());
+    turn.protocol = call.protocol.into_iter().filter(|(_, v)| !v.is_empty()).collect();
     if let Some(trace) = &turn.trace_id {
-        app.collector.follow(&turn.turn_id, &turn.owner, trace);
+        app.collector.follow(&turn.turn_id, &turn.owner, &decided.model, trace);
     }
 
     let mode = table.config.server.capture;

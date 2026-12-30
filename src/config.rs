@@ -45,8 +45,8 @@ impl Default for Server {
     }
 }
 
-/// A model that compares a rerun answer with the original. Optional:
-/// without one, reruns are compared by structure only.
+/// A model that compares a replay answer with the original. Optional:
+/// without one, replays are compared by structure only.
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct Judge {
@@ -261,7 +261,14 @@ impl Config {
                             "x-hr-session": "request.agent.session",
                             "x-hr-client": "request.headers[\"user-agent\"]",
                         },
-                        "body": "{\"path\": request.path, \"request\": llmRequest}",
+                        // Two protocol headers are passed along because a
+                        // request cannot be replayed without them. No other
+                        // header, and no credential, reaches hotroute.
+                        "body": concat!(
+                            "{\"path\": request.path, \"request\": llmRequest, \"protocol\": {",
+                            "\"anthropic-beta\": \"anthropic-beta\" in request.headers ? request.headers[\"anthropic-beta\"] : \"\", ",
+                            "\"anthropic-version\": \"anthropic-version\" in request.headers ? request.headers[\"anthropic-version\"] : \"\"}}"
+                        ),
                         "transformation": { "model": "callout.body.selected.model" },
                         "failureMode": "failClosed",
                     }}

@@ -1,6 +1,6 @@
 //! Resends stored turns to another model and records how it answered.
 //!
-//! A rerun goes through the gateway straight to the named model, so it is
+//! A replay goes through the gateway straight to the named model, so it is
 //! never routed and creates no turn record. Tools are never run: the stored
 //! request already holds the results the original session saw, and the
 //! question is only what the other model would have done next.
@@ -20,10 +20,10 @@ use crate::served::{self, Served};
 pub struct Run {
     pub schema: u32,
     pub run_id: String,
-    /// `rerun` for now; `shadow` and `canary` later.
+    /// `replay` for now; `shadow` and `canary` later.
     pub kind: String,
     pub ts: String,
-    /// The turn that was rerun.
+    /// The turn that was replayed.
     pub turn_id: String,
     /// The model it was sent to.
     pub model: String,
@@ -51,16 +51,16 @@ pub struct Outcome {
     pub note: Option<String>,
 }
 
-/// Turns that match the selection and can be rerun, newest last.
+/// Turns that match the selection and can be replayed, newest last.
 pub fn select<'a>(turns: &'a [Turn], selection: &Selection) -> Result<Vec<&'a Turn>> {
     if let Some(prefix) = &selection.turn {
         let found: Vec<&Turn> = turns.iter().filter(|t| t.turn_id.starts_with(prefix.as_str())).collect();
         return match found.as_slice() {
             [] => bail!("no turn id starts with `{prefix}`"),
-            [turn] if !turn.rerunnable => bail!(
-                "turn {} cannot be rerun: {}",
+            [turn] if !turn.replayable => bail!(
+                "turn {} cannot be replayed: {}",
                 turn.turn_id,
-                match turn.not_rerunnable_reason.as_deref() {
+                match turn.not_replayable_reason.as_deref() {
                     Some("capture_off") => "its content was not stored (capture was set to metadata)",
                     Some("server_side_state") => "it relied on conversation state kept by the provider",
                     Some(other) => other,
@@ -73,7 +73,7 @@ pub fn select<'a>(turns: &'a [Turn], selection: &Selection) -> Result<Vec<&'a Tu
     }
     let mut matching: Vec<&Turn> = turns
         .iter()
-        .filter(|t| t.rerunnable)
+        .filter(|t| t.replayable)
         .filter(|t| selection.route.as_ref().is_none_or(|r| &t.decision.route == r))
         .filter(|t| {
             selection
@@ -110,7 +110,7 @@ fn strip_reasoning(request: &mut Value) -> usize {
     removed
 }
 
-/// The stored request, changed only as far as a rerun needs.
+/// The stored request, changed only as far as a replay needs.
 pub fn prepare(config: &Config, store: &Store, turn: &Turn, model: &str, original_model: Option<&str>) -> Result<(Value, Vec<String>)> {
     let mut request = store.rebuild_request(turn)?;
     let mut transform = vec![format!("model: {} -> {model}", turn.decision.route)];
@@ -156,34 +156,51 @@ pub async fn run_one(
     let run = Run {
         schema: SCHEMA,
         run_id: run_id.clone(),
-        kind: "rerun".into(),
+        kind: "replay".into(),
         ts: now_rfc3339(),
         turn_id: turn.turn_id.clone(),
         model: model.to_string(),
         original_model,
         transform,
-        budget_account: "rerun".into(),
+        budget_account: "replay".into(),
         trace_id: trace_id.clone(),
     };
     store.append_dated("runs", &run.ts, &run)?;
 
-    let sent = http
+    let mut call = http
         .post(format!("{}{}", config.gateway_url(), turn.path))
         .header("traceparent", format!("00-{trace_id}-{}-01", &run_id[..16]))
-        .header("x-api-key", "hotroute-rerun")
-        .header("authorization", "Bearer hotroute-rerun")
-        .header("anthropic-version", "2023-06-01")
-        .header("x-hr-rerun", &run_id)
+        .header("x-api-key", "hotroute-replay")
+        .header("authorization", "Bearer hotroute-replay")
+        .header("x-hr-replay", &run_id);
+    if !turn.protocol.contains_key("anthropic-version") {
+        call = call.header("anthropic-version", "2023-06-01");
+    }
+    for (name, value) in &turn.protocol {
+        call = call.header(name, value);
+    }
+    let sent = call
         .json(&request)
         .timeout(Duration::from_secs(300))
         .send()
         .await;
-    if let Ok(response) = sent {
-        // The gateway's record has what is needed; drain the body and move on.
-        let _ = response.bytes().await;
-    }
+    // The gateway's record has the answer; from the reply itself only a
+    // failure is worth keeping.
+    let seen_error = match sent {
+        Ok(response) if response.status().is_success() => {
+            let _ = response.bytes().await;
+            None
+        }
+        Ok(response) => {
+            let status = response.status();
+            let body = response.text().await.unwrap_or_default();
+            Some(format!("{status}: {}", body.chars().take(400).collect::<String>()))
+        }
+        Err(e) => Some(format!("could not reach the gateway: {e}")),
+    };
     let served = served::wait_and_store(
-        http, config, store, "run", &run_id, &turn.owner, &trace_id, Duration::from_secs(30),
+        http, config, store, "run", &run_id, &turn.owner, model, &trace_id,
+        Duration::from_secs(30), seen_error,
     )
     .await;
 
@@ -209,7 +226,10 @@ pub async fn run_one(
             }
         }
         (None, _) => note = Some("not judged: the original answer was not stored".into()),
-        (_, None) => note = Some(format!("not judged: the rerun did not return an answer ({})", served.status)),
+        (_, None) => note = Some(format!(
+            "not judged: the replay did not return an answer ({})",
+            served.error.as_deref().unwrap_or(&served.status)
+        )),
     }
     for judgment in &judgments {
         store.append_dated("judgments", &judgment.ts, judgment)?;
@@ -217,7 +237,7 @@ pub async fn run_one(
     Ok(Outcome { run, served, judgments, note })
 }
 
-/// Reruns every selected turn to `model`, one at a time.
+/// Replays every selected turn to `model`, one at a time.
 pub async fn run(config: &Config, store: &Store, selection: &Selection, model: &str) -> Result<Vec<Outcome>> {
     if !config.models.contains_key(model) {
         bail!(
@@ -228,7 +248,7 @@ pub async fn run(config: &Config, store: &Store, selection: &Selection, model: &
     let turns = store.read_turns()?;
     let chosen = select(&turns, selection)?;
     if chosen.is_empty() {
-        bail!("no stored turns match. Reruns need turns recorded with capture = \"content\".");
+        bail!("no stored turns match. Replays need turns recorded with capture = \"content\".");
     }
     let originals = served::by_id(store)?;
     let http = reqwest::Client::new();

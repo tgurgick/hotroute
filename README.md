@@ -5,9 +5,10 @@ chooses a model for each turn, records what happened, and tells you which
 model is working best for which kind of work, using evals built from your own
 sessions.
 
-Status: a working local version. It routes, records, reruns, compares and
-suggests changes you can apply and undo. It has been run with Claude Code and
-Codex against a mock provider; see "Limits" for what is not done. Design
+Status: a working local version. It routes, records, replays, compares and
+suggests changes you can apply and undo. It has been run end to end with
+Claude Code and Codex against real Anthropic and OpenAI models, on a handful
+of short sessions; see "Limits" for what is not done. Design
 documents: `docs/REQUIREMENTS.md` and `docs/SCHEMA.md`.
 
 ## How it fits together
@@ -20,7 +21,7 @@ agentgateway  ---- one call per turn: "which model?" ---->  hotroute
    |                                                          |- route table (hotroute.toml)
    v                                                          |- routing engines (alias, Switchyard)
 model providers                                               |- turn records on disk
-                                                              |- reruns, judgments, report
+                                                              |- replays, judgments, report
 ```
 
 [agentgateway](https://github.com/agentgateway/agentgateway) carries the
@@ -59,14 +60,14 @@ Then ask why a turn went where it did:
 1. **Use it.** Every turn is recorded: the route asked for, the model chosen
    and why, the kind of work, tokens, cost and time, and how the tool calls
    that followed turned out.
-2. **Rerun.** Resend stored turns to another model. Nothing is routed and no
+2. **Replay.** Resend stored turns to another model. Nothing is routed and no
    tools are run; the question is what the other model would have done next.
 
    ```bash
-   hotroute rerun --route auto --task docs --to haiku --last 20
+   hotroute replay --route auto --task docs --to haiku --last 20
    ```
 
-3. **Compare.** Each rerun is judged against the original answer: did it
+3. **Compare.** Each replay is judged against the original answer: did it
    take the same action? With a `[judge]` model set, a model also reads both
    answers, shown in a random order.
 4. **Read the report.**
@@ -82,7 +83,7 @@ Then ask why a turn went where it did:
 
    Suggestions
      1. For docs work on route `auto`, use haiku instead of sonnet.
-        Why: it did as well on 19 of 20 rerun turns, at 31% of the cost.
+        Why: it did as well on 19 of 20 replayed turns, at 31% of the cost.
         Confidence: moderate (20 turns).
         Try it:  hotroute apply auto/docs/haiku     Undo:  hotroute undo
    ```
@@ -100,8 +101,8 @@ Then ask why a turn went where it did:
 | `hotroute up` | Starts hotroute and the gateway from one config file |
 | `hotroute serve` | Starts hotroute only, for a gateway you run yourself |
 | `hotroute trace [id]` | Shows why a turn was routed the way it was, and what it cost |
-| `hotroute rerun --to <model>` | Resends stored turns to another model and judges the answers |
-| `hotroute report` | Shows what is in use, what reruns found, and what to change |
+| `hotroute replay --to <model>` | Resends stored turns to another model and judges the answers |
+| `hotroute report` | Shows what is in use, what replays found, and what to change |
 | `hotroute apply <route/task/model>` | Fixes a model for a kind of work on a route |
 | `hotroute undo` | Reverses the latest `apply` |
 | `hotroute check` | Checks the config and lists its routes |
@@ -137,9 +138,9 @@ Under `data_dir` (default `.hotroute/`), all append-only:
 | Path | Holds |
 |---|---|
 | `turns/` | One line per turn: route, model, reason, evidence, kind of work, trace id |
-| `served/` | What answered each turn or rerun: status, tokens, cost, time |
+| `served/` | What answered each turn or replay: status, tokens, cost, time |
 | `signals/` | What followed: tool calls that worked or failed, a person replying, a route change |
-| `runs/`, `judgments/` | Each rerun and how its answer compared |
+| `runs/`, `judgments/` | Each replay and how its answer compared |
 | `sessions.jsonl` | Each session, with the harness and its version |
 | `state/` | Routing state per session, so decisions survive a restart |
 | `blobs/` | Request and response content, only when `capture = "content"` |
@@ -147,21 +148,25 @@ Under `data_dir` (default `.hotroute/`), all append-only:
 
 With the default `capture = "metadata"`, no prompt or response content is
 written; you still get usage, cost, signals and the kind of work, but turns
-cannot be rerun. With `content`, each message, tool set and system prompt
+cannot be replayed. With `content`, each message, tool set and system prompt
 is stored once by hash, after keys and tokens are masked.
 
 ## Limits
 
-- Not yet run against real providers end to end. The loop has been run with
-  Claude Code and Codex through agentgateway against a mock provider.
+- Lightly tested. One real run: 13 turns from Claude Code and Codex on
+  Claude Sonnet and GPT, 10 of them replayed on Claude Haiku with Sonnet as
+  judge, then a suggestion applied and undone. Bedrock, Vertex, Azure and
+  Databricks are untested.
+- The gateway cannot price every model (it had no price for Claude Sonnet 5.6
+  in that run). Set `input_price` / `output_price` for those, or the report
+  says the cost is not known.
 - The kind-of-work classifier is word rules. It will misfile things.
 - The structural judge can only rank answers where at least one calls a tool.
   Two text answers need a `[judge]` model.
-- A rerun asks what the model would do next on one turn. It does not run
+- A replay asks what the model would do next on one turn. It does not run
   tools or continue the session.
-- Cost comes from the gateway when it can price the model, otherwise from
-  `input_price` / `output_price` in the config. Cached tokens are not priced
-  separately there.
+- Prices set in the config do not price cached tokens separately, so they
+  overstate the cost of cached requests.
 - With `capture = "content"`, the gateway's own log also stores prompts.
 - Only Switchyard's `auto` algorithm is available.
 - Two turns of one session arriving at once can race on the session's state.

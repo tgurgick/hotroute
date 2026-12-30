@@ -45,12 +45,16 @@ pub struct Turn {
     pub message_refs: Vec<String>,
     pub request_bytes: u64,
     pub prefix_hash: Option<String>,
-    pub rerunnable: bool,
-    pub not_rerunnable_reason: Option<String>,
+    pub replayable: bool,
+    pub not_replayable_reason: Option<String>,
     pub decision: DecisionRecord,
     /// Derived from the request in memory; holds no content.
     #[serde(default)]
     pub features: Option<Features>,
+    /// Protocol headers the request was sent with that a replay must repeat
+    /// (`anthropic-beta`, `anthropic-version`). Never credentials.
+    #[serde(default)]
+    pub protocol: std::collections::BTreeMap<String, String>,
     pub checks: Checks,
 }
 
@@ -186,8 +190,8 @@ impl Store {
         turn.checks.masked = mask::mask_value(&mut request);
 
         let Value::Object(mut body) = request else {
-            turn.rerunnable = false;
-            turn.not_rerunnable_reason = Some("not_an_object".into());
+            turn.replayable = false;
+            turn.not_replayable_reason = Some("not_an_object".into());
             return Ok(());
         };
         let server_side_state = body.get("previous_response_id").is_some_and(|v| !v.is_null())
@@ -207,8 +211,8 @@ impl Store {
         turn.envelope = Some(Value::Object(body));
 
         if mode == CaptureMode::Metadata {
-            turn.rerunnable = false;
-            turn.not_rerunnable_reason = Some("capture_off".into());
+            turn.replayable = false;
+            turn.not_replayable_reason = Some("capture_off".into());
             return Ok(());
         }
 
@@ -234,9 +238,9 @@ impl Store {
         }
         turn.prefix_hash = Some(format!("sha256:{}", hex::encode(prefix.finalize())));
 
-        turn.rerunnable = !server_side_state;
+        turn.replayable = !server_side_state;
         if server_side_state {
-            turn.not_rerunnable_reason = Some("server_side_state".into());
+            turn.not_replayable_reason = Some("server_side_state".into());
         }
         Ok(())
     }
@@ -247,7 +251,7 @@ impl Store {
             Some(Value::Object(map)) => map.clone(),
             _ => anyhow::bail!("turn {} has no stored request", turn.turn_id),
         };
-        if turn.not_rerunnable_reason.as_deref() == Some("capture_off") {
+        if turn.not_replayable_reason.as_deref() == Some("capture_off") {
             anyhow::bail!("turn {} was recorded with content capture off", turn.turn_id);
         }
         let shape = shape(&turn.wire_format);
@@ -415,10 +419,11 @@ pub fn new_turn(turn_id: String, wire_format: &str, path: &str, decision: Decisi
         message_refs: Vec::new(),
         request_bytes: 0,
         prefix_hash: None,
-        rerunnable: false,
-        not_rerunnable_reason: None,
+        replayable: false,
+        not_replayable_reason: None,
         decision,
         features: None,
+        protocol: Default::default(),
         checks: Checks::default(),
     }
 }

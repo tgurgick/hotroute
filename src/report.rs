@@ -1,4 +1,4 @@
-//! `hotroute report`: what is working for you, what reruns showed, and what
+//! `hotroute report`: what is working for you, what replays showed, and what
 //! change is worth trying.
 
 use std::collections::{BTreeMap, HashMap};
@@ -7,7 +7,7 @@ use anyhow::Result;
 
 use crate::capture::{Signal, Store, Turn};
 use crate::judge::Judgment;
-use crate::rerun::Run;
+use crate::replay::Run;
 use crate::served::{self, Served};
 
 /// A change to the route table that the evidence supports.
@@ -86,6 +86,11 @@ fn confidence(held: usize, judged: usize) -> &'static str {
 
 pub const MIN_JUDGED: usize = 5;
 
+/// Dollars, with enough digits to show a fraction of a cent.
+pub fn money(usd: f64) -> String {
+    if usd != 0.0 && usd.abs() < 0.01 { format!("${usd:.5}") } else { format!("${usd:.4}") }
+}
+
 pub fn build(store: &Store) -> Result<Report> {
     let turns: Vec<Turn> = store.read_turns()?;
     let served: HashMap<String, Served> = served::by_id(store)?;
@@ -157,7 +162,7 @@ pub fn build(store: &Store) -> Result<Report> {
             format!("{} of {} ({:.0}%)", row.tool_errors, row.tool_calls, 100.0 * row.tool_errors as f64 / row.tool_calls as f64)
         };
         let cost = if !row.costs.is_empty() {
-            format!("${:.4}", row.costs.iter().sum::<f64>() / row.costs.len() as f64)
+            money(row.costs.iter().sum::<f64>() / row.costs.len() as f64)
         } else if !row.tokens.is_empty() {
             format!("{} tokens", row.tokens.iter().sum::<u64>() / row.tokens.len() as u64)
         } else {
@@ -169,7 +174,7 @@ pub fn build(store: &Store) -> Result<Report> {
         out.push_str(&format!("  {task:<11} {model:<16} {:>5}  {failed:<22} {cost:<14} {time}\n", row.turns));
     }
 
-    // ---- Reruns
+    // ---- Replays
     let mut deciding: HashMap<&str, &Judgment> = HashMap::new();
     for j in &judgments {
         // The model judge, when there is one, outranks the structural check.
@@ -182,7 +187,7 @@ pub fn build(store: &Store) -> Result<Report> {
         }
     }
     let mut compared: BTreeMap<(String, String, String, String), Compared> = BTreeMap::new();
-    // A turn rerun to the same model more than once counts once: the latest.
+    // A turn replayed to the same model more than once counts once: the latest.
     let mut latest: BTreeMap<(&str, &str), &Run> = BTreeMap::new();
     for run in &runs {
         latest.insert((run.turn_id.as_str(), run.model.as_str()), run);
@@ -222,7 +227,7 @@ pub fn build(store: &Store) -> Result<Report> {
     let mut suggestions = Vec::new();
     let mut notes = Vec::new();
     if !compared.is_empty() {
-        out.push_str("\nReruns\n");
+        out.push_str("\nReplays\n");
     }
     for ((route, task, original, candidate), row) in &compared {
         let judged = row.held + row.worse;
@@ -235,7 +240,7 @@ pub fn build(store: &Store) -> Result<Report> {
             extra.push(format!("{} could not be ranked", row.unjudged));
         }
         if row.failed > 0 {
-            extra.push(format!("{} reruns failed", row.failed));
+            extra.push(format!("{} replays failed", row.failed));
         }
         if !extra.is_empty() {
             line.push_str(&format!(" ({})", extra.join(", ")));
@@ -255,7 +260,7 @@ pub fn build(store: &Store) -> Result<Report> {
         }
         if judged < MIN_JUDGED {
             notes.push(format!(
-                "{route} / {task}: only {judged} judged {} for {candidate}, too few to say. Gather more with:\n      hotroute rerun --route {route} --task {task} --to {candidate} --last 20",
+                "{route} / {task}: only {judged} judged {} for {candidate}, too few to say. Gather more with:\n      hotroute replay --route {route} --task {task} --to {candidate} --last 20",
                 turns_word(judged)
             ));
             continue;
@@ -294,8 +299,8 @@ pub fn build(store: &Store) -> Result<Report> {
 
     out.push_str("\nSuggestions\n");
     if suggestions.is_empty() && notes.is_empty() {
-        out.push_str("  None yet. Rerun some stored turns to another model to compare, for example:\n");
-        out.push_str("      hotroute rerun --to <model> --last 20\n");
+        out.push_str("  None yet. Replay some stored turns to another model to compare, for example:\n");
+        out.push_str("      hotroute replay --to <model> --last 20\n");
     }
     for (i, s) in suggestions.iter().enumerate() {
         let cost = match s.cost_ratio {
@@ -307,14 +312,14 @@ pub fn build(store: &Store) -> Result<Report> {
             i + 1, s.task, s.route, s.model, s.in_place_of
         ));
         out.push_str(&format!(
-            "     Why: it did as well on {} of {} rerun turns{cost}.\n",
+            "     Why: it did as well on {} of {} replayed turns{cost}.\n",
             s.held, s.judged
         ));
         out.push_str(&format!(
             "     Confidence: {} ({} turns).{}\n",
             s.confidence,
             s.judged,
-            if s.confidence == "low" { " Rerun more turns before relying on this." } else { "" }
+            if s.confidence == "low" { " Replay more turns before relying on this." } else { "" }
         ));
         out.push_str(&format!("     Try it:  hotroute apply {}     Undo:  hotroute undo\n", s.id));
     }

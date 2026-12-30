@@ -65,7 +65,9 @@ struct Scan {
 fn scan_anthropic(body: &Value) -> Scan {
     let messages = body.get("messages").and_then(Value::as_array).cloned().unwrap_or_default();
     let mut results = Vec::new();
-    if let Some(last) = messages.last().filter(|m| m["role"] == "user") {
+    // Harnesses may append system notes after the tool results; look past them.
+    let last_spoken = messages.iter().rev().find(|m| m["role"] == "user" || m["role"] == "assistant");
+    if let Some(last) = last_spoken.filter(|m| m["role"] == "user") {
         if let Some(blocks) = last["content"].as_array() {
             for block in blocks.iter().filter(|b| b["type"] == "tool_result") {
                 results.push(failed(block.get("is_error"), &block["content"]));
@@ -184,9 +186,10 @@ mod tests {
             {"role": "assistant", "content": [{"type": "tool_use", "id": "a", "name": "bash", "input": {}}]},
             {"role": "user", "content": [
                 {"type": "tool_result", "tool_use_id": "a", "is_error": true, "content": "boom"},
-                {"type": "tool_result", "tool_use_id": "b", "content": "fine"}]}]});
+                {"type": "tool_result", "tool_use_id": "b", "content": "fine"}]},
+            {"role": "system", "content": [{"type": "text", "text": "a note the harness appended"}]}]});
         let f = extract("anthropic_messages", &body);
-        assert_eq!((f.tool_results, f.tool_errors, f.n_tools, f.n_messages), (2, 1, 2, 4));
+        assert_eq!((f.tool_results, f.tool_errors, f.n_tools, f.n_messages), (2, 1, 2, 5));
         assert_eq!(f.last_input, "tool_result");
         assert_eq!(f.task_type, "docs");
     }

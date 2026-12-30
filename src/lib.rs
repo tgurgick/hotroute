@@ -6,7 +6,7 @@ pub mod engine;
 pub mod features;
 pub mod judge;
 pub mod mask;
-pub mod rerun;
+pub mod replay;
 pub mod report;
 pub mod apply;
 pub mod served;

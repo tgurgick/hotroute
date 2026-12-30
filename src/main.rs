@@ -4,7 +4,7 @@ use anyhow::Result;
 use clap::{Parser, Subcommand};
 use hotroute::capture::Store;
 use hotroute::config::Config;
-use hotroute::{apply, rerun, report, trace, up};
+use hotroute::{apply, replay, report, trace, up};
 
 #[derive(Parser)]
 #[command(name = "hotroute", version, about = "A routing and learning service for LLM traffic")]
@@ -31,7 +31,7 @@ enum Command {
         list: bool,
     },
     /// Resend stored turns to another model and compare the answers.
-    Rerun {
+    Replay {
         /// The model to try, by its name under [models].
         #[arg(long)]
         to: String,
@@ -77,11 +77,11 @@ async fn main() -> Result<()> {
             print!("{text}");
             Ok(())
         }
-        Command::Rerun { to, route, task, turn, last } => {
+        Command::Replay { to, route, task, turn, last } => {
             let config = Config::load(&cli.config)?;
             let store = Store::open(&config.server.data_dir)?;
-            let selection = rerun::Selection { route, task, turn, last };
-            let outcomes = rerun::run(&config, &store, &selection, &to).await?;
+            let selection = replay::Selection { route, task, turn, last };
+            let outcomes = replay::run(&config, &store, &selection, &to).await?;
             for o in &outcomes {
                 let verdict = match o.judgments.last() {
                     Some(j) => format!("{}: {}", j.verdict, j.reason),
@@ -89,7 +89,7 @@ async fn main() -> Result<()> {
                 };
                 println!("{}  {} -> {}  {}  {verdict}", &o.run.turn_id[..12], o.run.original_model.as_deref().unwrap_or("?"), o.run.model, o.served.status);
             }
-            println!("\n{} turns rerun to {to}. See the comparison with: hotroute report", outcomes.len());
+            println!("\n{} turns replayed to {to}. See the comparison with: hotroute report", outcomes.len());
             Ok(())
         }
         Command::Report => {

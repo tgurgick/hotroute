@@ -78,13 +78,13 @@ pub fn render(store: &Store, wanted: Option<&str>) -> Result<String> {
     if d.evidence.as_object().is_some_and(|m| !m.is_empty()) {
         line("Evidence", d.evidence.to_string());
     }
-    let stored = if turn.rerunnable {
-        format!("{} messages stored, can be rerun", turn.message_refs.len())
+    let stored = if turn.replayable {
+        format!("{} messages stored, can be replayed", turn.message_refs.len())
     } else {
-        match turn.not_rerunnable_reason.as_deref() {
+        match turn.not_replayable_reason.as_deref() {
             Some("capture_off") => "content not stored (capture is set to metadata)".into(),
-            Some(other) => format!("cannot be rerun ({other})"),
-            None => "cannot be rerun".into(),
+            Some(other) => format!("cannot be replayed ({other})"),
+            None => "cannot be replayed".into(),
         }
     };
     line("Request", format!("{}, {} bytes, {stored}", turn.wire_format, turn.request_bytes));
@@ -113,7 +113,7 @@ pub fn render(store: &Store, wanted: Option<&str>) -> Result<String> {
                 parts.push(format!("{c} read from cache"));
             }
             if let Some(c) = s.cost_usd {
-                parts.push(format!("${c:.4}"));
+                parts.push(crate::report::money(c));
             }
             if let Some(d) = s.duration_ms {
                 parts.push(format!("{d:.0} ms"));

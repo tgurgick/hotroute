@@ -1,4 +1,4 @@
-//! What actually answered a turn or a rerun: model, status, tokens, cost,
+//! What actually answered a turn or a replay: model, status, tokens, cost,
 //! timing and (when capture is `content`) the response.
 //!
 //! The source is the gateway's request log, looked up by trace id. Turn
@@ -27,7 +27,11 @@ pub struct Served {
     pub id: String,
     pub trace_id: String,
     pub ts: String,
+    /// The model by its name under [models].
     pub model: Option<String>,
+    /// The model id the provider was sent, as the gateway logged it.
+    #[serde(default)]
+    pub provider_model: Option<String>,
     pub provider: Option<String>,
     /// `ok`, `error`, or `missing` when the gateway had no record in time.
     pub status: String,
@@ -74,7 +78,7 @@ pub async fn lookup(
         schema: SCHEMA,
         trace_id: trace_id.to_string(),
         ts: now_rfc3339(),
-        model: entry["genAi"]["requestModel"].as_str().map(str::to_owned),
+        provider_model: entry["genAi"]["requestModel"].as_str().map(str::to_owned),
         provider: entry["genAi"]["providerName"].as_str().map(str::to_owned),
         http_status: entry["httpStatus"].as_i64(),
         error: entry["error"].as_str().map(str::to_owned),
@@ -101,13 +105,6 @@ pub async fn lookup(
     if let Some(cost) = entry["cost"].as_f64() {
         served.cost_usd = Some(cost);
         served.cost_source = Some("gateway".into());
-    } else if let (Some(model), Some(i), Some(o)) =
-        (&served.model, served.input_tokens, served.output_tokens)
-    {
-        if let Some(cost) = config.priced(model, i, o) {
-            served.cost_usd = Some(cost);
-            served.cost_source = Some("config".into());
-        }
     }
 
     let mut response = None;
@@ -139,8 +136,12 @@ pub async fn wait_and_store(
     subject: &str,
     id: &str,
     owner: &str,
+    model: &str,
     trace_id: &str,
     timeout: Duration,
+    // What the caller itself saw go wrong, for when the gateway's record has
+    // a status but no reason.
+    seen_error: Option<String>,
 ) -> Served {
     let started = Instant::now();
     let mut found = None;
@@ -176,6 +177,19 @@ pub async fn wait_and_store(
     };
     served.subject = subject.into();
     served.id = id.into();
+    // The gateway logs the provider's model id; keep our own name for it.
+    served.model = Some(model.to_string());
+    if served.status != "ok" && served.error.is_none() {
+        served.error = seen_error;
+    }
+    if served.cost_usd.is_none() {
+        if let (Some(i), Some(o)) = (served.input_tokens, served.output_tokens) {
+            if let Some(cost) = config.priced(model, i, o) {
+                served.cost_usd = Some(cost);
+                served.cost_source = Some("config".into());
+            }
+        }
+    }
     if let Err(e) = store.append_dated("served", &served.ts, &served) {
         eprintln!("hotroute: could not record what served {id}: {e:#}");
     }
@@ -195,22 +209,23 @@ pub fn by_id(store: &Store) -> Result<HashMap<String, Served>> {
 /// Follows live turns: for each one, waits for the gateway's record.
 #[derive(Clone)]
 pub struct Collector {
-    tx: mpsc::UnboundedSender<(String, String, String)>,
+    tx: mpsc::UnboundedSender<(String, String, String, String)>,
 }
 
 impl Collector {
     pub fn start(tables: Arc<Tables>, store: Arc<Store>) -> Self {
-        let (tx, mut rx) = mpsc::unbounded_channel::<(String, String, String)>();
+        let (tx, mut rx) = mpsc::unbounded_channel::<(String, String, String, String)>();
         tokio::spawn(async move {
             let http = reqwest::Client::new();
-            while let Some((turn_id, owner, trace_id)) = rx.recv().await {
+            while let Some((turn_id, owner, model, trace_id)) = rx.recv().await {
                 let (tables, store, http) = (Arc::clone(&tables), Arc::clone(&store), http.clone());
                 tokio::spawn(async move {
                     // A turn can run for minutes before the gateway logs it.
                     let config = tables.current().config.clone();
                     wait_and_store(
-                        &http, &config, &store, "turn", &turn_id, &owner, &trace_id,
+                        &http, &config, &store, "turn", &turn_id, &owner, &model, &trace_id,
                         Duration::from_secs(900),
+                        None,
                     )
                     .await;
                 });
@@ -225,7 +240,7 @@ impl Collector {
         Self { tx }
     }
 
-    pub fn follow(&self, turn_id: &str, owner: &str, trace_id: &str) {
-        let _ = self.tx.send((turn_id.into(), owner.into(), trace_id.into()));
+    pub fn follow(&self, turn_id: &str, owner: &str, model: &str, trace_id: &str) {
+        let _ = self.tx.send((turn_id.into(), owner.into(), model.into(), trace_id.into()));
     }
 }

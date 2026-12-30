@@ -14,7 +14,7 @@ use axum::{Json, Router};
 use hotroute::capture::{Signal, Store};
 use hotroute::config::Config;
 use hotroute::judge::Judgment;
-use hotroute::rerun::{self, Run, Selection};
+use hotroute::replay::{self, Run, Selection};
 use hotroute::served::{self, Served};
 use hotroute::server::{self, App};
 use hotroute::table::Tables;
@@ -213,7 +213,7 @@ fn session(n: usize) -> String {
 }
 
 #[tokio::test]
-async fn learns_from_use_reruns_reports_applies_and_undoes() {
+async fn learns_from_use_replays_reports_applies_and_undoes() {
     let rig = Rig::new("content", false).await;
     let store = rig.store();
     let ls = tool_call("ls docs");
@@ -250,10 +250,10 @@ async fn learns_from_use_reruns_reports_applies_and_undoes() {
     assert_eq!(errors.len(), 1);
     assert_eq!(errors[0].turn_id, turns[0].turn_id);
 
-    // Rerun all seven docs turns to the small model, which takes the same action.
+    // Replay all seven docs turns to the small model, which takes the same action.
     rig.gateway.say("small", ls.clone());
     let selection = Selection { route: Some("strong".into()), task: Some("docs".into()), turn: None, last: 20 };
-    let outcomes = rerun::run(&rig.config(), &store, &selection, "small").await.unwrap();
+    let outcomes = replay::run(&rig.config(), &store, &selection, "small").await.unwrap();
     assert_eq!(outcomes.len(), 7);
     for o in &outcomes {
         assert_eq!(o.served.status, "ok");
@@ -261,7 +261,7 @@ async fn learns_from_use_reruns_reports_applies_and_undoes() {
         assert_eq!(o.judgments[0].verdict, "same_action", "{}", o.judgments[0].reason);
         assert!(o.run.transform.contains(&"stream: off".to_string()));
     }
-    // Reruns went straight to the model: no new turns, and the request the
+    // Replays went straight to the model: no new turns, and the request the
     // model received is the stored one with only the model and stream changed.
     assert_eq!(store.read_turns().unwrap().len(), 7);
     let (model, sent) = rig.gateway.calls.lock().unwrap().last().cloned().unwrap();
@@ -271,8 +271,8 @@ async fn learns_from_use_reruns_reports_applies_and_undoes() {
     assert_eq!(store.read_all::<Run>("runs").unwrap().len(), 7);
     assert_eq!(store.read_all::<Judgment>("judgments").unwrap().len(), 7);
 
-    // Rerunning the same turns again does not count them twice.
-    rerun::run(&rig.config(), &store, &selection, "small").await.unwrap();
+    // Replaying the same turns again does not count them twice.
+    replay::run(&rig.config(), &store, &selection, "small").await.unwrap();
     assert_eq!(store.read_all::<Run>("runs").unwrap().len(), 14);
 
     // The report names the change, the evidence and how sure it is.
@@ -284,9 +284,9 @@ async fn learns_from_use_reruns_reports_applies_and_undoes() {
     assert_eq!((s.held, s.judged, s.confidence), (7, 7, "low"));
     assert!((s.cost_ratio.unwrap() - 1.0 / 3.0).abs() < 0.01);
     assert!(built.text.contains("1 of 1 (100%)"), "tool failure rate missing");
-    assert!(built.text.contains("did as well on 7 of 7 rerun turns, at 33% of the cost"));
+    assert!(built.text.contains("did as well on 7 of 7 replayed turns, at 33% of the cost"));
     assert!(built.text.contains("hotroute apply strong/docs/small"));
-    assert!(built.text.contains("Rerun more turns before relying on this"));
+    assert!(built.text.contains("Replay more turns before relying on this"));
 
     // Apply it: docs work now goes to the small model; other work does not.
     let message = apply::apply(&rig.config_path, "strong/docs/small").unwrap();
@@ -334,10 +334,10 @@ async fn the_report_says_keep_when_the_candidate_does_worse_and_wait_when_data_i
     // On debugging the small model wanders off; on tests it agrees, 3 times only.
     rig.gateway.say("small", text("I think it is probably fine."));
     let debugging = Selection { task: Some("debugging".into()), last: 6, ..Default::default() };
-    rerun::run(&rig.config(), &store, &debugging, "small").await.unwrap();
+    replay::run(&rig.config(), &store, &debugging, "small").await.unwrap();
     rig.gateway.say("small", tool_call("cargo test"));
     let tests = Selection { task: Some("tests".into()), last: 3, ..Default::default() };
-    rerun::run(&rig.config(), &store, &tests, "small").await.unwrap();
+    replay::run(&rig.config(), &store, &tests, "small").await.unwrap();
 
     let built = report::build(&store).unwrap();
     println!("{}", built.text);
@@ -362,7 +362,7 @@ async fn a_judge_model_ranks_text_answers_whichever_order_it_sees_them() {
 
     rig.gateway.say("small", text("The GOOD candidate answer."));
     let first_four = Selection { last: 8, ..Default::default() };
-    let outcomes = rerun::run(&rig.config(), &store, &first_four, "small").await.unwrap();
+    let outcomes = replay::run(&rig.config(), &store, &first_four, "small").await.unwrap();
     let verdicts: Vec<(String, String)> = outcomes
         .iter()
         .map(|o| (o.judgments[0].verdict.clone(), o.judgments[1].verdict.clone()))
@@ -378,12 +378,12 @@ async fn a_judge_model_ranks_text_answers_whichever_order_it_sees_them() {
 
     rig.gateway.say("small", text("A plain candidate answer."));
     let last_four = Selection { last: 4, ..Default::default() };
-    let outcomes = rerun::run(&rig.config(), &store, &last_four, "small").await.unwrap();
+    let outcomes = replay::run(&rig.config(), &store, &last_four, "small").await.unwrap();
     assert!(outcomes.iter().all(|o| o.judgments[1].verdict == "original_better"));
 }
 
 #[tokio::test]
-async fn metadata_capture_keeps_usage_and_signals_but_cannot_be_rerun() {
+async fn metadata_capture_keeps_usage_and_signals_but_cannot_be_replay() {
     let rig = Rig::new("metadata", false).await;
     let store = rig.store();
     rig.turn(0, &session(0), ask("Update the docs."), &tool_call("ls")).await;
@@ -396,15 +396,15 @@ async fn metadata_capture_keeps_usage_and_signals_but_cannot_be_rerun() {
     assert_eq!(turn.features.as_ref().unwrap().task_type, "docs");
 
     let one = Selection { turn: Some(turn.turn_id[..12].to_string()), last: 1, ..Default::default() };
-    let refused = rerun::run(&rig.config(), &store, &one, "small").await.err().unwrap().to_string();
+    let refused = replay::run(&rig.config(), &store, &one, "small").await.err().unwrap().to_string();
     assert!(refused.contains("content was not stored"), "{refused}");
     let any = Selection { last: 5, ..Default::default() };
-    assert!(rerun::run(&rig.config(), &store, &any, "small").await.is_err());
-    assert!(rerun::run(&rig.config(), &store, &any, "nope").await.err().unwrap().to_string().contains("not under [models]"));
+    assert!(replay::run(&rig.config(), &store, &any, "small").await.is_err());
+    assert!(replay::run(&rig.config(), &store, &any, "nope").await.err().unwrap().to_string().contains("not under [models]"));
 }
 
 #[tokio::test]
-async fn reasoning_is_dropped_only_when_a_rerun_crosses_providers() {
+async fn reasoning_is_dropped_only_when_a_replay_crosses_providers() {
     let rig = Rig::new("content", false).await;
     let store = rig.store();
     let with_thinking = json!([
@@ -417,11 +417,11 @@ async fn reasoning_is_dropped_only_when_a_rerun_crosses_providers() {
     let turn = store.read_turns().unwrap().pop().unwrap();
     let config = rig.config();
 
-    let (same, transform) = rerun::prepare(&config, &store, &turn, "small", Some("big")).unwrap();
+    let (same, transform) = replay::prepare(&config, &store, &turn, "small", Some("big")).unwrap();
     assert_eq!(same["messages"][1]["content"].as_array().unwrap().len(), 2);
     assert!(!transform.iter().any(|t| t.contains("reasoning")));
 
-    let (crossed, transform) = rerun::prepare(&config, &store, &turn, "other", Some("big")).unwrap();
+    let (crossed, transform) = replay::prepare(&config, &store, &turn, "other", Some("big")).unwrap();
     assert_eq!(crossed["messages"][1]["content"].as_array().unwrap().len(), 1);
     assert_eq!(crossed["messages"][1]["content"][0]["type"], "tool_use");
     assert!(transform.iter().any(|t| t.contains("reasoning: 1 blocks removed")));

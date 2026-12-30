@@ -1,4 +1,4 @@
-//! Compares a rerun answer with the original.
+//! Compares a replay answer with the original.
 //!
 //! Two judges. The structural one needs no model: it checks whether both
 //! answers took the same action. The model judge is optional and reads both

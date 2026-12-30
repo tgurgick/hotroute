@@ -64,7 +64,7 @@ harness ──▶ agentgateway ──▶ provider
   `switchyard-translation`, pinned to one exact version, behind its own
   engine interface.
 - hotroute owns what neither project has: the route table, session pins and
-  routing state in an external store, shadow and rerun, evals, and the
+  routing state in an external store, shadow and replay, evals, and the
   explanations.
 - The decision API is the boundary. Any gateway that can call out per
   request can use hotroute, so the project is gateway agnostic as well as
@@ -88,7 +88,7 @@ Findings that shape the requirements:
 
 - **Shadowing is ours.** agentgateway's request mirror drops the body, so it
   cannot copy a request to another model. hotroute receives the full request
-  in the callout and reruns it itself.
+  in the callout and replays it itself.
 - **Routing state must be externalised.** libsy keeps session state in an
   in-process map when it is given a session id. For more than one replica,
   hotroute loads and saves state under its own key and does the pinning
@@ -98,7 +98,7 @@ Findings that shape the requirements:
   sent by Claude Code (2.1.139 or later) and Codex, not inferred from
   content. Other harnesses need a header set for them.
 - **Switchyard has no reusable eval library.** Its tuning tool is a Python
-  script that scores one routing choice per task and does not rerun a
+  script that scores one routing choice per task and does not replay a
   session. The learn-and-explain loop is open ground.
 - **Translation gaps to know about.** No native Gemini format in Switchyard's
   translation crate; agentgateway streams Gemini only through Google's
@@ -157,8 +157,8 @@ write. A7 and A8 apply to hotroute's own route table and decision call.
 | D1 | Classify each session by task type and size, cheaply, once per session | L |
 | D2 | Collect outcome signals without asking: tool failures, retries, regenerations, manual model switches after an automatic pick, abandoned sessions, and where linked, tests passing or a change being merged | L |
 | D3 | Collect explicit signals: thumbs, and a short grading queue | L |
-| D4 | **Evals as you go.** Sampled real sessions become rerun cases, grouped by task type. A case enters the trusted set only after a person approves it | L |
-| D5 | Shadow and rerun: run a candidate route against copies of real sessions; only the live route's answer is served | L |
+| D4 | **Evals as you go.** Sampled real sessions become replay cases, grouped by task type. A case enters the trusted set only after a person approves it | L |
+| D5 | Shadow and replay: run a candidate route against copies of real sessions; only the live route's answer is served | L |
 | D6 | Judges are provisional until calibrated against human grades; results say so until then | L |
 | D7 | Per task type, compute quality, cost and speed per model with sample size and confidence interval; never name a winner below a minimum sample | L |
 | D8 | Regret measures: how often a cheaper pick should have gone up a tier, and how often a person overrode the pick | L |
@@ -179,7 +179,7 @@ write. A7 and A8 apply to hotroute's own route table and decision call.
 ### F. Record
 
 The record format is specified in [SCHEMA.md](SCHEMA.md). hotroute keeps its
-own record because the gateway's request log is not rerunnable: it drops
+own record because the gateway's request log is not replayable: it drops
 tool definitions, sampling settings and the original request format.
 
 | ID | Requirement | Rel |
@@ -193,7 +193,7 @@ tool definitions, sampling settings and the original request format.
 | F7 | Content is stored once by hash, so a turn adds only what is new to the session | L |
 | F8 | Each turn records the routing decision with its reason and evidence, and the route table version in force | L |
 | F9 | A stored turn can be resent to a candidate model through the gateway, bypassing routing, charged to an experiment budget, and not re-captured as live traffic | L |
-| F10 | Tools are never executed during rerun; a run answers one step from a fixed history | L |
+| F10 | Tools are never executed during replay; a run answers one step from a fixed history | L |
 | F11 | Bodies go to the cloud's object store, encrypted per tenant, with retention by lifecycle rule; approved eval cases are exempt until retired | O |
 | F12 | Export to Parquet for a warehouse or lakehouse | O |
 

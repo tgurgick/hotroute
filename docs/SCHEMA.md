@@ -1,9 +1,9 @@
-# hotroute — capture and rerun schema (draft 2)
+# hotroute — capture and replay schema (draft 2)
 
 Date: 2026-12-27. Status: proposal. Nothing here is built.
 Draft 2 settles the open questions from draft 1; see "Decisions" at the end.
 
-This is the record hotroute keeps so it can shadow-test, rerun, judge and
+This is the record hotroute keeps so it can shadow-test, replay, judge and
 explain. It exists because the gateway's own request log is built for
 observability: it drops tool definitions, sampling settings and the original
 request format, so a stored turn cannot be resent to another model.
@@ -36,7 +36,7 @@ request format, so a stored turn cannot be resent to another model.
 | `turn` | Model request | The request, the routing decision, what was served |
 | `signal` | Observed outcome | Tool errors, overrides, grades, tests passing |
 | `case` | Approved eval example | A turn promoted into the trusted set |
-| `run` | Shadow or rerun execution | A candidate's answer to a stored request |
+| `run` | Shadow or replay execution | A candidate's answer to a stored request |
 | `judgment` | Score of a run or turn | From code, a model judge, or a person |
 | `experiment` | Comparison | Candidates, case set, result, what was decided |
 
@@ -62,7 +62,7 @@ Content stored once and referred to by hash.
   within a session.
 - Images and other large parts are `binary` blobs, subject to a size cap.
   Over the cap, the part is replaced by a marker and the turn is flagged not
-  rerunnable.
+  replayable.
 - Location: `blobs/<first 2 hex>/<hash>` locally; `<tenant>/<owner>/blobs/...`
   in the object store, compressed, encrypted with the tenant's key.
 
@@ -110,8 +110,8 @@ One record per model request that passed through the decision call.
 | `message_refs` | hash[] | In order |
 | `request_bytes` | int | Size as received |
 | `prefix_hash` | string | Hash over system, tools and all but the last message; equal prefixes mean a cache hit is possible |
-| `rerunnable` | bool | False if anything needed for rerun is missing |
-| `not_rerunnable_reason` | string? | For example `capture_off`, `binary_over_cap`, `server_side_state` |
+| `replayable` | bool | False if anything needed for replay is missing |
+| `not_replayable_reason` | string? | For example `capture_off`, `binary_over_cap`, `server_side_state` |
 
 Rebuild rule: `envelope` plus the referenced blobs, placed back under their
 original keys, equals the request as sent.
@@ -173,7 +173,7 @@ Example, content capture on:
   "message_refs": ["sha256:a1...", "sha256:b2...", "sha256:c3...", "sha256:d4...", "sha256:e5..."],
   "request_bytes": 63120,
   "prefix_hash": "sha256:7f...",
-  "rerunnable": true,
+  "replayable": true,
   "decision": {
     "route": "auto", "route_table_version": "2026-12-27.3",
     "engine": "libsy", "algorithm": "stage_router",
@@ -236,7 +236,7 @@ A candidate's answer to a stored request.
 | Field | Type | Notes |
 |---|---|---|
 | `run_id` | string | |
-| `kind` | enum | `shadow` (copy of live traffic), `rerun` (from a case or stored turn), `canary` (live share) |
+| `kind` | enum | `shadow` (copy of live traffic), `replay` (from a case or stored turn), `canary` (live share) |
 | `source_turn_id` | string | The request being answered |
 | `case_id` | string? | |
 | `experiment_id` | string? | |
@@ -246,7 +246,7 @@ A candidate's answer to a stored request.
 | `budget_account` | string | Where the cost is charged |
 | `ts` | time | |
 
-Rerun rules:
+Replay rules:
 
 - A run resends one stored request and records one response. It answers
   "given this exact history, what would the candidate do next?"
@@ -254,7 +254,7 @@ Rerun rules:
   live one (same tool, similar arguments) or scored by a judge.
 - Runs go through the gateway, marked so they bypass routing, are charged to
   an experiment budget and are not captured again as live traffic.
-- Whole-session rerun needs a sandbox to execute tools. Out of scope here.
+- Whole-session replay needs a sandbox to execute tools. Out of scope here.
 
 ## judgment
 
@@ -329,7 +329,7 @@ v1.9.0-alpha.1 with a mock provider.
    ordered parts (text, tool calls, reasoning). Tested. That is enough for a
    response; it is not enough for a request, since tool definitions are
    absent there (confirmed in the stored row).
-3. **Server-side conversation state: record as not rerunnable.** Codex sends
+3. **Server-side conversation state: record as not replayable.** Codex sends
    its full history with `store` off, so it is unaffected (seen in the
    spike). Any client that relies on stored state is flagged.
 4. **Reasoning blocks: keep verbatim, drop at run time when crossing
@@ -385,7 +385,7 @@ Where the code differs from this document, or learned something:
 - `served` is its own append-only record (`subject` `turn` or `run`, plus the
   id), not a field rewritten into the turn. Readers join on the id.
 - The source for `served` and for responses is the gateway's request log,
-  looked up by trace id. Reruns carry a trace id hotroute mints, which the
+  looked up by trace id. Replays carry a trace id hotroute mints, which the
   gateway keeps, so runs and live turns are recorded the same way.
 - `response_source` is always `gateway_log`. The stored response is the
   gateway's ordered parts (text, tool call, reasoning), not the wire format.
@@ -393,9 +393,19 @@ Where the code differs from this document, or learned something:
   and tool counts, new tool results and failures, and the task type with the
   classifier id. It is written in both capture modes and holds no content.
 - Task type is on the turn, not the session.
-- `case` and `experiment` records are not implemented; a rerun selects turns
+- `case` and `experiment` records are not implemented; a replay selects turns
   directly, and nothing yet marks a turn as an approved case.
 - Signals implemented: `tool_ok`, `tool_error`, `user_turn`, `route_changed`.
 - `decision.pinned` is true, with engine `rule`, when a `by_task` entry chose
   the model.
+- `turn.protocol` holds two request headers, `anthropic-beta` and
+  `anthropic-version`, when present. This narrows rule 4 (no headers): a real
+  Claude Code request uses beta features that are refused on a replay without
+  them. No other header, and no credential, is passed to hotroute or stored.
+- `served.model` is hotroute's name for the model; `served.provider_model` is
+  the id the provider was sent.
+- Run against real providers on 2026-12-27 (agentgateway v1.9.0-alpha.1):
+  usage, cache reads and writes, first-token time and responses were recorded
+  for Claude and GPT models; the gateway priced GPT-5.4 mini and Claude Haiku
+  5.5 but not Claude Sonnet 5.6.
 

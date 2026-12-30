@@ -7,7 +7,7 @@
 listen = "127.0.0.1:4710"
 data_dir = ".hotroute"
 # "metadata" stores what was decided and why, but no prompt content.
-# "content" also stores each request so it can be rerun later.
+# "content" also stores each request so it can be replayed later.
 capture = "metadata"
 
 [gateway]
@@ -55,7 +55,7 @@ model = "mini"
 # [routes.auto.by_task]
 # docs = "haiku"
 
-# Optional: a model that compares rerun answers with the originals.
+# Optional: a model that compares replay answers with the originals.
 # Without it, answers are compared by the action they take.
 # [judge]
 # model = "sonnet"

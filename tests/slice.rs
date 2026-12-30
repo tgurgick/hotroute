@@ -266,7 +266,7 @@ async fn content_capture_stores_once_and_rebuilds_the_request_exactly() {
     let turns = store.read_turns().unwrap();
     assert_eq!(turns.len(), 1);
     let turn = &turns[0];
-    assert!(turn.rerunnable);
+    assert!(turn.replayable);
     assert_eq!(turn.message_refs.len(), 7);
     assert_eq!(turn.trace_id.as_deref(), Some("4bf92f3577b34da6a3ce929d0e0e4736"));
     assert_eq!(turn.envelope.as_ref().unwrap(), &json!({"model": "auto", "max_tokens": 1024, "stream": true}));
@@ -300,9 +300,9 @@ async fn content_capture_stores_once_and_rebuilds_the_request_exactly() {
     assert_eq!(store.rebuild_request(&turns[2]).unwrap(), chat);
     assert_eq!(store.rebuild_request(&turns[3]).unwrap(), responses);
     assert_eq!(turns[3].system_ref.is_some(), true);
-    // A request that leans on state kept by the provider cannot be rerun.
-    assert!(!turns[4].rerunnable);
-    assert_eq!(turns[4].not_rerunnable_reason.as_deref(), Some("server_side_state"));
+    // A request that leans on state kept by the provider cannot be replayed.
+    assert!(!turns[4].replayable);
+    assert_eq!(turns[4].not_replayable_reason.as_deref(), Some("server_side_state"));
     assert_eq!(store.rebuild_request(&turns[4]).unwrap(), stateful);
 }
 
@@ -349,8 +349,8 @@ async fn metadata_capture_stores_no_content() {
     assert_eq!(blob_count(&rig.data()), 0);
     let store = rig.store();
     let turn = store.read_turns().unwrap().pop().unwrap();
-    assert!(!turn.rerunnable);
-    assert_eq!(turn.not_rerunnable_reason.as_deref(), Some("capture_off"));
+    assert!(!turn.replayable);
+    assert_eq!(turn.not_replayable_reason.as_deref(), Some("capture_off"));
     assert!(turn.message_refs.is_empty() && turn.system_ref.is_none() && turn.tools_ref.is_none());
     assert!(turn.request_bytes > 500);
     assert!(store.rebuild_request(&turn).is_err());
