@@ -1,0 +1,18 @@
+# The floating bar: a small native window around hotroute's page, opened by a
+# global hotkey or from the menu bar. Built on its own so the service itself
+# stays free of desktop dependencies.
+[package]
+name = "hotroute-bar"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "A floating bar for hotroute"
+
+[workspace]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon", "image-png", "macos-private-api"] }
+tauri-plugin-global-shortcut = "2"

@@ -155,6 +155,16 @@ pub fn classify(user_text: &str) -> &'static str {
     }
 }
 
+/// The latest thing a person said in a request. Content: use it, never store it.
+pub fn last_user_text(wire_format: &str, request: &Value) -> String {
+    match wire_format {
+        "anthropic_messages" => scan_anthropic(request),
+        "openai_responses" => scan_responses(request),
+        _ => scan_chat(request),
+    }
+    .last_user_text
+}
+
 pub fn extract(wire_format: &str, request: &Value) -> Features {
     let scan = match wire_format {
         "anthropic_messages" => scan_anthropic(request),

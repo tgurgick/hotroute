@@ -1,0 +1,12 @@
+hotroute
+Copyright 2026 The hotroute authors
+
+This product is licensed under the Apache License, Version 2.0.
+
+hotroute runs beside agentgateway (https://github.com/agentgateway/agentgateway,
+Apache-2.0), which it starts as a separate program and does not include.
+
+The `libsy` routing engine uses the Switchyard crates (switchyard-libsy,
+switchyard-protocol, switchyard-translation), used as published dependencies.
+
+The floating bar in `desktop/` is built with Tauri (https://tauri.app).

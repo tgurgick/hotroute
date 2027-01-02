@@ -4,7 +4,7 @@ use anyhow::Result;
 use clap::{Parser, Subcommand};
 use hotroute::capture::Store;
 use hotroute::config::Config;
-use hotroute::{apply, replay, report, trace, up};
+use hotroute::{apply, connect, replay, report, sessions, trace, up};
 
 #[derive(Parser)]
 #[command(name = "hotroute", version, about = "A routing and learning service for LLM traffic")]
@@ -50,10 +50,67 @@ enum Command {
     },
     /// Show what is working for you and what is worth changing.
     Report,
+    /// Seed hotroute with turns from past Claude Code and Codex chats on this machine.
+    Import {
+        /// `claude`, `codex` or `all`.
+        #[arg(default_value = "all")]
+        source: String,
+        /// How far back to read.
+        #[arg(long, default_value_t = 30)]
+        days: i64,
+        /// At most this many turns, newest first.
+        #[arg(long, default_value_t = 300)]
+        max: usize,
+        /// Leave out turns whose conversation is longer than this many characters.
+        #[arg(long, default_value_t = 400_000)]
+        max_chars: usize,
+        /// The route the turns are filed under. Defaults to `code`, else the first route.
+        #[arg(long)]
+        route: Option<String>,
+        /// Show what would be imported and store nothing.
+        #[arg(long)]
+        dry_run: bool,
+        /// Print the summary as JSON.
+        #[arg(long)]
+        json: bool,
+        /// Where Claude Code keeps transcripts. Defaults to ~/.claude/projects.
+        #[arg(long)]
+        claude_dir: Option<std::path::PathBuf>,
+        /// Where Codex keeps transcripts. Defaults to ~/.codex/sessions.
+        #[arg(long)]
+        codex_dir: Option<std::path::PathBuf>,
+    },
+    /// Show what each session cost and how well the provider cache held.
+    Sessions {
+        /// How many of the latest sessions to list.
+        #[arg(long, default_value_t = 20)]
+        last: usize,
+    },
     /// Make a suggested change to the route table (route/task/model).
     Apply { change: String },
     /// Reverse the latest `apply`.
     Undo,
+    /// Start a coding tool (claude, codex, agy) with its turns sent through hotroute.
+    Run {
+        tool: String,
+        /// The route it asks for. Defaults to `code`, else the first route.
+        #[arg(long)]
+        route: Option<String>,
+        /// Passed on to the tool.
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        args: Vec<String>,
+    },
+    /// Make a tool (claude, codex, agy) always go through hotroute, by
+    /// writing the gateway into the tool's own settings.
+    Connect {
+        tool: String,
+        #[arg(long)]
+        route: Option<String>,
+    },
+    /// Put a tool's settings back as they were before `connect`.
+    Disconnect { tool: String },
+    /// Start hotroute at login and keep it running (`on`), or stop that (`off`).
+    Autostart { state: String },
     /// Check the config file and print the routes it defines.
     Check,
     /// Print the gateway config hotroute would write.
@@ -75,6 +132,30 @@ async fn main() -> Result<()> {
                 trace::render(&store, turn.as_deref())?
             };
             print!("{text}");
+            Ok(())
+        }
+        Command::Import { source, days, max, max_chars, route, dry_run, json, claude_dir, codex_dir } => {
+            let config = Config::load(&cli.config)?;
+            let store = Store::open(&config.server.data_dir)?;
+            let home = std::path::PathBuf::from(std::env::var("HOME").unwrap_or_default());
+            let options = hotroute::import::Options {
+                source, days, max, max_chars, route, dry_run,
+                claude_dir: claude_dir.unwrap_or_else(|| home.join(".claude/projects")),
+                codex_dir: codex_dir.unwrap_or_else(|| home.join(".codex/sessions")),
+            };
+            let summary = hotroute::import::run(&config, &store, &options)?;
+            if json {
+                println!("{}", serde_json::to_string_pretty(&summary)?);
+            } else {
+                print!("{}", hotroute::import::render(&summary));
+            }
+            Ok(())
+        }
+        Command::Sessions { last } => {
+            let config = Config::load(&cli.config)?;
+            let store = Store::open(&config.server.data_dir)?;
+            let (rollups, totals) = sessions::load(&config, &store)?;
+            print!("{}", sessions::render(&rollups, &totals, last));
             Ok(())
         }
         Command::Replay { to, route, task, turn, last } => {
@@ -103,6 +184,38 @@ async fn main() -> Result<()> {
         }
         Command::Undo => {
             println!("{}", apply::undo(&cli.config)?);
+            Ok(())
+        }
+        Command::Run { tool, route, args } => {
+            let config = Config::load(&cli.config)?;
+            let start = connect::launch(&config, &tool, route.as_deref())?;
+            let address = config.gateway_url();
+            let reachable = address.strip_prefix("http://").and_then(|a| a.parse::<std::net::SocketAddr>().ok())
+                .is_some_and(|a| std::net::TcpStream::connect_timeout(&a, std::time::Duration::from_millis(300)).is_ok());
+            if !reachable {
+                anyhow::bail!("hotroute is not running at {address}. Start it with: hotroute -c {} up", cli.config.display());
+            }
+            use std::os::unix::process::CommandExt;
+            let error = std::process::Command::new(&start.program).envs(start.env).args(start.args).args(args).exec();
+            Err(anyhow::anyhow!("cannot start `{}`: {error}", start.program))
+        }
+        Command::Connect { tool, route } => {
+            let config = Config::load(&cli.config)?;
+            println!("{}", connect::connect(&config, &tool, route.as_deref(), &connect::home()?)?);
+            Ok(())
+        }
+        Command::Disconnect { tool } => {
+            let config = Config::load(&cli.config)?;
+            println!("{}", connect::disconnect(&config, &tool, &connect::home()?)?);
+            Ok(())
+        }
+        Command::Autostart { state } => {
+            let on = match state.as_str() {
+                "on" => true,
+                "off" => false,
+                _ => anyhow::bail!("say `on` or `off`"),
+            };
+            println!("{}", connect::autostart(on, &cli.config, &connect::home()?)?);
             Ok(())
         }
         Command::Check => {

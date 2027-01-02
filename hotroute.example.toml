@@ -15,6 +15,9 @@ capture = "metadata"
 binary = "agentgateway"
 port = 4700
 admin_port = 15900
+# Model requests are taken on this machine only. Whoever can reach this
+# address can spend your keys, so widen it only on a network you control.
+# bind = "127.0.0.1"
 
 # Models the gateway can reach. Keys are read by the gateway from the named
 # environment variable; hotroute never sees them.
@@ -35,6 +38,46 @@ provider = "openAI"
 model = "gpt-5.4-mini"
 api_key_env = "OPENAI_API_KEY"
 
+# A model with no api_key_env is reached with whatever sign-in the harness
+# sends (Claude Code on Anthropic, for example). hotroute cannot call such a
+# model by itself, so it cannot be replayed, judge, or answer questions.
+#
+# Cloud accounts. These use the account signed in on this machine, so no key
+# is named, and hotroute can call them by itself.
+#
+# AWS Bedrock: the AWS credentials on this machine (environment, profile or
+# `aws sso login`; put AWS_PROFILE=... in a .env beside this file to pick one).
+# [models.sonnet-aws]
+# provider = "bedrock"
+# model = "us.anthropic.claude-sonnet-5-6"   # an inference profile or model id
+# aws_region = "us-east-1"
+# aws_role_arn = "arn:aws:iam::123456789012:role/name"   # optional
+#
+# Google Cloud Vertex AI: `gcloud auth application-default login`.
+# [models.gemini-gcp]
+# provider = "vertex"
+# model = "google/gemini-2.5-flash"
+# vertex_project = "my-project"
+# vertex_region = "global"                    # optional
+#
+# Azure OpenAI: a key, or with none the Azure sign-in on this machine.
+# [models.gpt-azure]
+# provider = "azure"
+# model = "my-deployment"                     # the deployment name
+# azure_resource = "myresource"               # myresource.openai.azure.com
+# azure_resource_type = "openAI"              # or "foundry", "aiServices"
+# azure_api_version = "2024-10-21"            # optional
+# api_key_env = "AZURE_OPENAI_API_KEY"        # optional
+#
+# Any OpenAI-compatible server:
+# [models.local]
+# provider = "custom"
+# base_url = "http://127.0.0.1:11434/v1"
+# formats = ["completions"]                   # also "messages", "responses"
+#
+# cache_markers = true on a model has the gateway add cache markers, for
+# clients that do not add their own.
+
 # Routes are the model names a harness asks for.
 
 # Start on the efficient model; move to the capable one when the work shows
@@ -49,6 +92,9 @@ capable = ["sonnet"]
 [routes.fast]
 engine = "alias"
 model = "mini"
+# How long a session stays on the model it started on: "warm" (while the
+# provider cache is warm, the default), "session" or "off".
+# pin = "warm"
 
 # A model fixed for one kind of work on a route wins over the engine.
 # `hotroute apply` writes these; `hotroute undo` removes the latest.
@@ -59,3 +105,22 @@ model = "mini"
 # Without it, answers are compared by the action they take.
 # [judge]
 # model = "sonnet"
+
+# Optional: Typesafe's Jev (https://typesafe.ai), a model that answers typed
+# questions with a choice and its probability in well under a second. It is
+# not a chat model, so it is not a route target. The gateway adds the key.
+# Both uses send conversation text to Typesafe, so both are off by default.
+# [jev]
+# api_key_env = "TYPESAFE_API_KEY"
+# model = "jev-latest"
+# judge = true       # judge replayed answers with Jev instead of [judge] model
+# classify = true    # name each turn's kind of work with Jev instead of the built-in rules
+
+# Optional: the model that answers questions typed in the search bar.
+# Without it, the first model hotroute can call by itself is used.
+# [ask]
+# model = "mini"
+
+# How long a provider cache is taken to stay warm, in seconds.
+# [cache]
+# ttl_seconds = 300

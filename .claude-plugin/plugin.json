@@ -1,0 +1,10 @@
+{
+  "name": "hotroute",
+  "description": "Set up hotroute, a local router for coding-agent traffic: install it, connect model providers, seed it with your past Claude Code and Codex chats, and build your first routes.",
+  "version": "0.1.0",
+  "author": { "name": "Trevor Gurgick" },
+  "homepage": "https://hotroute.ai",
+  "repository": "https://github.com/tgurgick/hotroute",
+  "license": "Apache-2.0",
+  "keywords": ["llm", "routing", "gateway", "evals"]
+}

@@ -23,6 +23,19 @@ pub struct SessionState {
     /// The session's previous turn, which signals from this turn refer to.
     #[serde(default)]
     pub last_turn_id: Option<String>,
+    /// The model this session is on for each route it has used.
+    #[serde(default)]
+    pub pins: std::collections::BTreeMap<String, Held>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+pub struct Held {
+    pub model: String,
+    /// The session turn on which this model was first chosen.
+    pub since_seq: u64,
+    /// When this route last sent a turn; the provider cache is warm for a
+    /// while after it.
+    pub last_ts: String,
 }
 
 pub trait StateStore: Send + Sync {

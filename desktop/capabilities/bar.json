@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "bar",
+  "description": "Lets hotroute's own page, served from this machine, hide the bar, let it be dragged, and size it to what is shown.",
+  "windows": ["bar"],
+  "remote": { "urls": ["http://127.0.0.1:*", "http://localhost:*"] },
+  "permissions": ["core:window:allow-hide", "core:window:allow-start-dragging", "core:window:allow-set-size", "core:window:allow-set-position", "core:window:allow-outer-position", "core:window:allow-current-monitor"]
+}

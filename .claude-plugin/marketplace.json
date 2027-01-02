@@ -1,0 +1,12 @@
+{
+  "name": "hotroute",
+  "description": "Skills that set up hotroute, a local router for coding-agent traffic.",
+  "owner": { "name": "Trevor Gurgick" },
+  "plugins": [
+    {
+      "name": "hotroute",
+      "source": "./",
+      "description": "Set up hotroute: install, connect model providers, seed from past chats, build first routes."
+    }
+  ]
+}

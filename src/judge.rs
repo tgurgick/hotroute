@@ -189,6 +189,29 @@ pub async fn by_model(
     })
 }
 
+/// Asks Jev which answer is the better next step.
+pub async fn by_jev(config: &Config, run_id: &str, turn_id: &str, request: &Value, original: &Value, candidate: &Value) -> Result<Judgment> {
+    let candidate_first = run_id.bytes().fold(0u32, |a, b| a.wrapping_mul(31).wrapping_add(b as u32)) % 2 == 0;
+    let (first, second) = if candidate_first { (candidate, original) } else { (original, candidate) };
+    let (winner, reason) =
+        crate::jev::better_of(config, &clip(&render_context(request), 6000), &clip(&render(first), 3000), &clip(&render(second), 3000)).await?;
+    let verdict = match (winner.as_str(), candidate_first) {
+        ("tie", _) => "tie",
+        ("a", true) | ("b", false) => "candidate_better",
+        ("a", false) | ("b", true) => "original_better",
+        _ => anyhow::bail!("Jev named no winner"),
+    };
+    Ok(Judgment {
+        schema: SCHEMA,
+        ts: now_rfc3339(),
+        run_id: run_id.into(),
+        turn_id: turn_id.into(),
+        judge: format!("jev:{}", config.jev.as_ref().map_or("", |j| j.model.as_str())),
+        verdict: verdict.into(),
+        reason,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

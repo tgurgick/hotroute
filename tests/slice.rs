@@ -399,3 +399,63 @@ fn gateway_config_names_keys_by_variable_and_has_a_route_per_virtual_model() {
         "http://127.0.0.1:4710/v1/decision"
     );
 }
+
+fn ask(text: &str) -> Value {
+    json!([{"role": "user", "content": text}])
+}
+
+fn add_to_config(rig: &Rig, text: &str) {
+    let mut config = std::fs::read_to_string(&rig.config).unwrap();
+    config.push_str(text);
+    std::fs::write(&rig.config, config).unwrap();
+    assert!(rig.tables.reload());
+}
+
+#[tokio::test]
+async fn a_session_stays_on_its_model_and_a_new_session_follows_the_rule() {
+    let rig = Rig::new("metadata");
+    add_to_config(&rig, "\n[routes.work]\nengine = \"alias\"\nmodel = \"big\"\nby_task = { docs = \"small\" }\n");
+
+    // Docs work starts the session on the small model.
+    let (_, first) =
+        decide_on(&rig.app, "/v1/messages", Some("p1"), anthropic("work", ask("Update the README docs."))).await;
+    assert_eq!((first["selected"]["model"].as_str(), first["reason"].as_str()), (Some("small"), Some("task_rule")));
+
+    // The next turn is debugging, which the route sends to the big model. The
+    // session is seconds old, so its cache is warm and it stays where it is.
+    let (_, second) =
+        decide_on(&rig.app, "/v1/messages", Some("p1"), anthropic("work", ask("Why is the build failing?"))).await;
+    assert_eq!((second["selected"]["model"].as_str(), second["reason"].as_str()), (Some("small"), Some("session_pin")));
+
+    // A new session with the same request goes where the route says.
+    let (_, other) =
+        decide_on(&rig.app, "/v1/messages", Some("p2"), anthropic("work", ask("Why is the build failing?"))).await;
+    assert_eq!(other["selected"]["model"], "big");
+
+    let turns = rig.store().read_turns().unwrap();
+    let held = turns.iter().find(|t| t.decision.reason == "session_pin").unwrap();
+    let note = held.decision.pin.as_ref().unwrap();
+    assert_eq!((note["state"].as_str(), note["wanted"].as_str()), (Some("held"), Some("big")));
+    assert!(!held.decision.pinned, "a held turn was not decided by the rule");
+    let text = trace::render(&rig.store(), Some(&held.turn_id)).unwrap();
+    assert!(text.contains("cache warm"), "{text}");
+
+    // With pinning off for the route, the same session moves at once.
+    add_to_config(&rig, "pin = \"off\"\n");
+    let (_, third) =
+        decide_on(&rig.app, "/v1/messages", Some("p1"), anthropic("work", ask("Why is the build failing?"))).await;
+    assert_eq!(third["selected"]["model"], "big");
+}
+
+#[tokio::test]
+async fn a_pin_does_not_stop_the_engine_moving_up_after_trouble() {
+    let rig = Rig::new("metadata");
+    let (_, calm) = decide_on(&rig.app, "/v1/messages", Some("u1"), anthropic("auto", plain())).await;
+    assert_eq!(calm["selected"]["model"], "small");
+    let (_, trouble) = decide_on(&rig.app, "/v1/messages", Some("u1"), anthropic("auto", failing())).await;
+    assert_eq!(trouble["selected"]["model"], "big", "{trouble}");
+
+    let turns = rig.store().read_turns().unwrap();
+    let note = turns.last().unwrap().decision.pin.clone().unwrap();
+    assert_eq!((note["state"].as_str(), note["why"].as_str()), (Some("switched"), Some("moved_up")));
+}

@@ -38,6 +38,7 @@ struct DecisionCall {
 }
 
 pub fn router(app: App) -> Router {
+    let ui = crate::ui::router(Arc::clone(&app.tables));
     Router::new()
         .route("/v1/decision", post(decision))
         .route("/healthz", get(health))
@@ -47,6 +48,7 @@ pub fn router(app: App) -> Router {
         .with_state(app)
         // Requests with long histories are large.
         .layer(axum::extract::DefaultBodyLimit::max(64 * 1024 * 1024))
+        .merge(ui)
 }
 
 async fn health(AxumState(app): AxumState<App>) -> Json<Value> {
@@ -124,7 +126,12 @@ async fn decision(
         .and_then(|s| s.engine_state.clone());
 
     // Learned from the request while it is in memory; none of it is content.
-    let feats = features::extract(wire_format, &call.request);
+    let mut feats = features::extract(wire_format, &call.request);
+    // With `[jev] classify` on, Jev names the kind of work; the rules stand when it cannot.
+    if let Some(kind) = crate::jev::classify(&table.config, &features::last_user_text(wire_format, &call.request)).await {
+        feats.task_type = kind;
+        feats.classified_by = "jev".into();
+    }
     let route = &table.config.routes[&route_name];
 
     // A model fixed for this kind of work wins over the engine.
@@ -145,14 +152,37 @@ async fn decision(
                 .await
         }
     };
-    let decided = match decided {
+    let mut decided = match decided {
         Ok(d) => d,
         Err(e) => return error(StatusCode::UNPROCESSABLE_ENTITY, format!("{e:#}")),
     };
+    let ts = capture::now_rfc3339();
+
+    // A session stays on the model it is on for this route while that keeps
+    // the provider cache warm. See `pin.rs`.
+    let mut pin_note = None;
+    if let Some(state) = &session {
+        let on = state
+            .pins
+            .get(&route_name)
+            .filter(|held| table.config.models.contains_key(&held.model));
+        let current = on.map(|held| (held.model.as_str(), capture::seconds_between(&held.last_ts, &ts)));
+        let moves_up = pinned.is_none()
+            && route.capable.contains(&decided.model)
+            && on.is_some_and(|held| !route.capable.contains(&held.model));
+        let settled =
+            crate::pin::settle(route.pin, table.config.cache.ttl_seconds, current, &decided.model, moves_up);
+        if settled.held {
+            decided.model = settled.model;
+            decided.fallbacks = Vec::new();
+            decided.reason = "session_pin".into();
+        }
+        pin_note = Some(settled.note);
+    }
+    let held = decided.reason == "session_pin";
     let decision_ms = started.elapsed().as_secs_f64() * 1000.0;
 
     let turn_id = uuid::Uuid::now_v7().simple().to_string();
-    let ts = capture::now_rfc3339();
 
     // What this request says about the session's previous turn.
     let mut signals = Vec::new();
@@ -184,6 +214,14 @@ async fn decision(
         state.last_turn_id = Some(turn_id.clone());
         state.route = Some(route_name.clone());
         state.engine_state = decided.state.clone();
+        let since_seq = match state.pins.get(&route_name) {
+            Some(on) if on.model == decided.model => on.since_seq,
+            _ => seq,
+        };
+        state.pins.insert(
+            route_name.clone(),
+            crate::state::Held { model: decided.model.clone(), since_seq, last_ts: ts.clone() },
+        );
         if let Err(e) = app.states.put(state) {
             eprintln!("hotroute: could not save session state: {e:#}");
         }
@@ -196,13 +234,14 @@ async fn decision(
         DecisionRecord {
             route: route_name.clone(),
             route_table_version: table.config.version.clone(),
-            engine: if pinned.is_some() { "rule".into() } else { engine.name().into() },
+            engine: if pinned.is_some() && !held { "rule".into() } else { engine.name().into() },
             algorithm: decided.algorithm.clone(),
             selected_model: decided.model.clone(),
             fallbacks: decided.fallbacks.clone(),
             reason: decided.reason.clone(),
             evidence: decided.evidence.clone(),
-            pinned: pinned.is_some(),
+            pinned: pinned.is_some() && !held,
+            pin: pin_note,
             decision_ms: (decision_ms * 1000.0).round() / 1000.0,
             decision_calls: Vec::new(),
         },

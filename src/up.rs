@@ -36,7 +36,7 @@ pub fn build_app(tables: Arc<Tables>, follow_gateway: bool) -> Result<App> {
 
 fn write_gateway_config(config: &Config, path: &Path) -> Result<()> {
     let tmp = path.with_extension("tmp");
-    std::fs::write(&tmp, serde_json::to_vec_pretty(&config.gateway_config())?)?;
+    std::fs::write(&tmp, serde_json::to_vec_pretty(&config.gateway_config_with(crate::connect::has_key))?)?;
     std::fs::rename(tmp, path)?;
     Ok(())
 }
@@ -68,6 +68,7 @@ async fn shutdown() {
 }
 
 pub async fn run(config_path: &Path, with_gateway: bool) -> Result<()> {
+    let keys = crate::connect::load_env_file(config_path);
     let tables = Tables::open(config_path)?;
     let config = tables.current().config.clone();
     let app = build_app(Arc::clone(&tables), true)?;
@@ -95,6 +96,7 @@ pub async fn run(config_path: &Path, with_gateway: bool) -> Result<()> {
         let child = tokio::process::Command::new(&binary)
             .arg("-f")
             .arg(&gateway_config)
+            .envs(keys)
             .stdout(log.try_clone()?)
             .stderr(log)
             .kill_on_drop(true)
@@ -115,6 +117,7 @@ pub async fn run(config_path: &Path, with_gateway: bool) -> Result<()> {
         config.version,
         config.server.capture.as_str()
     );
+    eprintln!("hotroute: open http://{} to see it working", config.server.listen);
     if with_gateway {
         eprintln!(
             "hotroute: gateway on http://127.0.0.1:{}  routes: {}",

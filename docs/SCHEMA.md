@@ -162,7 +162,7 @@ Example, content capture on:
 {
   "schema": 1,
   "turn_id": "01JG7M3Q8ZK4",
-  "session_id": "f24bea65-a661-4e1b-bc82-d8c87b9beeaf",
+  "session_id": "00000000-0000-4000-8000-000000000001",
   "seq": 3,
   "ts": "2026-12-27T17:52:10.412Z",
   "wire_format": "anthropic_messages",
@@ -409,3 +409,20 @@ Where the code differs from this document, or learned something:
   for Claude and GPT models; the gateway priced GPT-5.4 mini and Claude Haiku
   5.5 but not Claude Sonnet 5.6.
 
+## Implementation notes (sessions and pinning, 2026-12-31)
+
+- `decision.pin` records what session pinning did: `{"state": "new"}`,
+  `{"state": "kept"}`, `{"state": "held", "wanted", "mode", "idle_seconds",
+  "ttl_seconds"}` or `{"state": "switched", "from", "why", "idle_seconds",
+  "cache_warm"}`, where `why` is `cache_cold`, `moved_up` or `pin_off`.
+  Absent on turns with no session id.
+- A held turn has `decision.reason` `session_pin` and `decision.pinned`
+  false; `pinned` still means a `by_task` rule chose the model.
+- Session state gains `pins`: per route, the model the session is on, the
+  turn it started on, and when the route last sent a turn.
+- Session rollups are computed when read and are not stored. A cold turn is
+  an answered turn, after the session's first answered turn on that route,
+  with `cache_read_tokens` 0 and at least 1024 input tokens.
+- Checked against agentgateway v1.9.0-alpha.1: its config accepts
+  `promptCaching` on a model entry. Whether the markers it adds raise cache
+  reads has not been measured.

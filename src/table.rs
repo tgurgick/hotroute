@@ -46,6 +46,11 @@ impl Tables {
         }))
     }
 
+    /// The config file this table is read from.
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
     pub fn current(&self) -> Arc<Table> {
         Arc::clone(&self.current.read().unwrap())
     }

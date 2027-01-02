@@ -83,6 +83,11 @@ pub struct DecisionRecord {
     pub reason: String,
     pub evidence: Value,
     pub pinned: bool,
+    /// What session pinning did on this turn: `state` is `new`, `kept`,
+    /// `held` (a different choice was set aside to keep the cache warm) or
+    /// `switched`, with the reason and the models involved.
+    #[serde(default)]
+    pub pin: Option<Value>,
     pub decision_ms: f64,
     pub decision_calls: Vec<Value>,
 }
@@ -399,6 +404,14 @@ impl Recorder {
 pub fn now_rfc3339() -> String {
     use time::format_description::well_known::Rfc3339;
     time::OffsetDateTime::now_utc().format(&Rfc3339).unwrap_or_default()
+}
+
+/// Whole seconds from one timestamp to a later one.
+pub fn seconds_between(earlier: &str, later: &str) -> Option<i64> {
+    use time::format_description::well_known::Rfc3339;
+    let a = time::OffsetDateTime::parse(earlier, &Rfc3339).ok()?;
+    let b = time::OffsetDateTime::parse(later, &Rfc3339).ok()?;
+    Some((b - a).whole_seconds())
 }
 
 /// An empty turn; the request part is filled by [`Store::record_request`].

@@ -4,3 +4,10 @@ target/
 *.sqlite-*
 .env
 .DS_Store
+.env.*
+*.log
+# Your own route table; the example is hotroute.example.toml.
+/hotroute.toml
+.idea/
+.vscode/
+*.swp

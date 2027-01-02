@@ -1,0 +1,928 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hotroute</title>
+<style>
+:root{--ui:'Atkinson Hyperlegible Next',system-ui,-apple-system,'Segoe UI',sans-serif;--mono:'Atkinson Hyperlegible Mono',ui-monospace,'SF Mono',Menlo,monospace;--neon:'Tilt Neon',var(--ui)}
+:root,[data-theme=dark]{--bg:#0b0908;--glow1:rgba(255,90,71,.13);--glow2:rgba(255,90,71,.06);--panel:rgba(30,23,20,.72);--line:rgba(255,236,226,.13);--line2:rgba(255,236,226,.26);--tx:#f5f0ec;--mu:#b8aea8;--dim:#958b85;--hot:#ff5a47;--hot2:#ff9a8c;--hota:rgba(255,90,71,.15);--hotb:rgba(255,90,71,.6);--amb:#f2c46b;--amba:rgba(242,196,107,.5);--ice:#7cc4ff;--icea:rgba(124,196,255,.55);--firearc:rgba(255,90,71,.75);--soft:rgba(255,236,226,.045);--track:rgba(255,236,226,.13);--grey:#8a8480;--btn:#1a0503;--quote:rgba(0,0,0,.28);--glowsh:0 0 10px rgba(255,90,71,.85),0 0 28px rgba(255,90,71,.5);--toast:#2a1d19}
+[data-theme=light]{--bg:#f4efeb;--glow1:rgba(217,48,32,.10);--glow2:rgba(217,48,32,.05);--panel:rgba(255,255,255,.82);--line:rgba(40,20,12,.14);--line2:rgba(40,20,12,.32);--tx:#1b1512;--mu:#5c514b;--dim:#766a63;--hot:#d93020;--hot2:#b32415;--hota:rgba(217,48,32,.09);--hotb:rgba(217,48,32,.55);--amb:#8a5a00;--amba:rgba(138,90,0,.5);--ice:#1f6fb5;--icea:rgba(31,111,181,.5);--firearc:rgba(217,48,32,.8);--soft:rgba(40,20,12,.035);--track:rgba(40,20,12,.12);--grey:#a0958e;--btn:#ffffff;--quote:rgba(40,20,12,.05);--glowsh:0 0 14px rgba(217,48,32,.38);--toast:#ffffff}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg)}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:none;padding:0;text-align:left}
+button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+.f{position:relative;width:100%;height:100vh;min-height:620px;padding:22px 24px 16px;color:var(--tx);font-family:var(--ui);font-size:14px;line-height:1.4;overflow:hidden;outline:none;background:radial-gradient(1100px 520px at 22% -8%,var(--glow1),transparent 70%),radial-gradient(800px 460px at 100% 100%,var(--glow2),transparent 70%),var(--bg)}
+.col{max-width:1000px;height:100%;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+.mono{font-family:var(--mono)}
+.eb{font-family:var(--mono);font-size:10.5px;letter-spacing:.11em;text-transform:uppercase;color:var(--dim)}
+.eb.hot{color:var(--hot)}.eb.amb{color:var(--amb)}
+.neon{font-family:var(--neon);letter-spacing:.01em}
+.glow{color:var(--hot2);text-shadow:var(--glowsh)}
+.row{display:flex;align-items:center;gap:12px}
+.sp{flex:1 1 0;min-width:0}
+.panel{flex:0 1 auto;min-height:0;border:1px solid var(--line);background:var(--panel);border-radius:18px;padding:22px 26px;display:flex;flex-direction:column;gap:10px;overflow:auto}
+.h{margin:0;font-size:25px;font-weight:500;letter-spacing:-.015em;line-height:1.15}
+.g{display:flex;align-items:center;gap:24px;padding:16px 0 6px}
+.stack{display:flex;flex-direction:column;gap:16px;width:100%;padding:16px 0 6px}
+.mu{color:var(--mu)}.dim{color:var(--dim)}.sm{font-size:12.5px}.xs{font-size:11px}.amb{color:var(--amb)}.nw{white-space:nowrap}
+.badge{font-family:var(--mono);font-size:10.5px;padding:4px 9px;border:1px solid var(--line);border-radius:7px;color:var(--mu)}
+.bar{flex:0 0 auto;border:1px solid var(--line2);background:var(--panel);border-radius:18px;overflow:hidden}
+.bar .q{display:flex;align-items:center;gap:14px;height:58px;padding:0 22px}
+#q{flex:1 1 0;min-width:0;height:56px;border:none;outline:none;background:transparent;font:inherit;font-size:16px;color:var(--tx)}
+#q::placeholder{color:var(--dim)}
+.bar .t{display:flex;align-items:center;gap:4px;height:42px;padding:0 14px;border-top:1px solid var(--line);font-size:12.5px;color:var(--mu)}
+.tab{padding:5px 11px;border-radius:8px;white-space:nowrap;border:1px solid transparent}
+.tab:hover{background:var(--soft)}
+.tab.on{border-color:var(--hotb);background:var(--hota);color:var(--hot2)}
+.tab sup{font-family:var(--mono);font-size:9px;color:var(--dim);margin-right:5px;vertical-align:3px}
+.kbd{font-family:var(--mono);font-size:10.5px;padding:2px 6px;border-radius:6px;border:1px solid var(--line2);color:var(--mu)}
+.move{flex:0 0 auto;border:1px solid var(--line);background:var(--panel);border-radius:18px;padding:12px 18px 14px;display:flex;flex-direction:column;gap:9px}
+.btn{display:inline-flex;align-items:center;gap:10px;height:40px;padding:0 18px;border-radius:11px;font-size:14.5px;font-weight:700;white-space:nowrap;background:var(--hot);color:var(--btn)}
+.btn:hover{filter:brightness(1.08)}
+.btn .kbd{border-color:currentColor;color:inherit;opacity:.75}
+.btn[disabled]{background:var(--track);color:var(--mu);cursor:default;filter:none}
+.lnk{color:var(--hot2);font-size:13px;white-space:nowrap}.lnk:hover{text-decoration:underline}
+.foot{display:flex;align-items:center;gap:8px;height:16px;font-size:11.5px;color:var(--dim)}
+.card{flex:1 1 0;min-width:0;align-self:stretch;border:1px solid var(--line);background:var(--soft);border-radius:14px;padding:16px 18px;display:flex;flex-direction:column;gap:10px}
+.card.hot{border-color:var(--hotb);background:linear-gradient(160deg,var(--hota),transparent)}
+.card h3{margin:0;font-size:18px;font-weight:600;letter-spacing:-.01em}
+.n{font-family:var(--mono);font-size:22px;font-weight:500;font-variant-numeric:tabular-nums;line-height:1}
+.n small{font-size:12px;color:var(--mu);margin-left:2px}
+.pip{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px;background:var(--track);flex:0 0 auto}
+.pip.r{background:var(--hot)}.pip.a{background:var(--amb)}.pip.x{background:var(--grey)}
+.tile{border:1px solid var(--line);background:var(--soft);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:5px}
+.tile.on{border-color:var(--hotb);background:var(--hota)}
+.tile.no{border-style:dashed;background:transparent}
+.tile.few{border-color:var(--amba)}
+.tile.sel{outline:2px solid var(--hot);outline-offset:1px}
+button.tile:hover{border-color:var(--hotb)}
+.mt{flex-direction:row;align-items:center;justify-content:center;padding:13px;gap:8px;min-height:46px}
+.quote{border-left:2px solid var(--amb);background:var(--quote);border-radius:0 8px 8px 0;padding:9px 12px;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+.quote.h2{border-left-color:var(--grey)}
+.srow{display:flex;align-items:center;gap:9px;min-height:30px;width:100%;font-size:13px}
+.val{font-family:var(--mono);font-size:11.5px;padding:3px 8px;border-radius:7px;border:1px solid var(--line2);white-space:nowrap}
+.in{height:32px;border:1px solid var(--line2);background:var(--panel);color:inherit;border-radius:8px;padding:0 10px;font:inherit;font-size:13px;min-width:0;width:100%}
+.in:focus{outline:none;border-color:var(--hotb)}.in[readonly]{color:var(--mu)}
+.fld{display:flex;flex-direction:column;gap:5px;min-width:0}
+.formg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 14px;width:100%}
+.setg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:14px 0 4px;width:100%}
+.setg .card{padding:12px 16px;gap:2px}
+.srow.click{cursor:pointer;border-radius:8px;padding:0 6px;margin:0 -6px;width:calc(100% + 12px);text-align:left}.srow.click:hover{background:var(--track)}
+.sbtn{font-size:12.5px;padding:4px 10px;border-radius:8px;border:1px solid var(--line2);white-space:nowrap}.sbtn:hover{border-color:var(--hotb);color:var(--hot2)}
+.gear{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:9px;border:1px solid transparent}.gear:hover{background:var(--soft)}
+.res{display:flex;align-items:center;gap:14px;width:100%;padding:10px 12px;border-radius:11px;border:1px solid transparent}
+.res:hover{background:var(--soft)}.res.idle{cursor:default;color:var(--mu)}
+.fold{display:inline-flex;align-items:center;gap:5px;margin-left:6px;padding:3px 7px;border-radius:8px;border:1px solid var(--line);color:var(--dim);font-size:11px}.fold:hover{border-color:var(--hotb)}.fold.on{color:var(--hot2);border-color:var(--hotb)}
+.trace{margin:0;font-family:var(--mono);font-size:12px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto;color:var(--mu)}
+.eb .hot{color:var(--hot2);text-transform:none;letter-spacing:0;font-size:12px}.res.on{border-color:var(--hotb);background:var(--hota)}
+.toast{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:5;max-width:720px;padding:10px 16px;border-radius:12px;border:1px solid var(--hotb);background:var(--toast);font-size:13.5px;box-shadow:0 12px 36px rgba(0,0,0,.28)}
+svg text{font-family:var(--mono);font-size:12px;fill:var(--tx)}
+.float,.float body{background:transparent}
+.float .f{background:none;height:auto;min-height:0;padding:14px 30px 26px}
+.float .col{height:auto}.float .grow{display:none}.float .panel{max-height:522px}
+.float .toast{position:static;transform:none;max-width:none}
+.float[data-theme=dark]{--panel:rgba(24,18,16,.97)}.float[data-theme=light]{--panel:rgba(255,253,251,.98)}
+.float .panel,.float .bar,.float .move{box-shadow:0 14px 44px rgba(0,0,0,.38)}
+.float .foot,.float .top{display:none}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+</style>
+</head>
+<body>
+<div id="app" class="f" tabindex="-1"></div>
+<script>
+'use strict';
+const TABS = ['live', 'routes', 'lessons', 'models', 'heat', 'sessions'];
+const NAMES = { live: 'Live', routes: 'Routes', lessons: 'Lessons', models: 'Models', heat: 'Heat', sessions: 'Sessions' };
+const ui = { tab: 'live', query: '', sel: 0, top: true, bottom: true, armed: null, detail: null, settings: false, edit: null, confirm: null, inspect: null, pick: null, toast: '', busy: false };
+let S = null, loadError = '', acts = {}, toastTimer = 0, lastSeen = '';
+// Inside the floating bar app, where Escape can put the window away.
+const shell = window.__TAURI__ && window.__TAURI__.window ? window.__TAURI__.window.getCurrentWindow() : null;
+const hideBar = () => { if (shell) shell.hide(); };
+
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ms = (v) => v == null ? 'no time' : v >= 1000 ? (v / 1000).toFixed(1) + ' s' : Math.round(v) + ' ms';
+const usd = (v) => v == null ? 'no price' : '$' + (v !== 0 && Math.abs(v) < 0.01 ? v.toFixed(4) : v.toFixed(3));
+const plural = (n, w, many) => n + ' ' + (n === 1 ? w : many || w + 's');
+const ago = (s) => s == null ? 'never' : s < 90 ? 'just now' : s < 5400 ? Math.round(s / 60) + ' min ago' : s < 129600 ? Math.round(s / 3600) + ' h ago' : Math.round(s / 86400) + ' days ago';
+const ACTIVE = 600;
+const pretty = (h) => ({ 'claude-code': 'Claude Code', codex: 'Codex', cursor: 'Cursor', unknown: 'Unknown harness' }[h] || h);
+const FLAME = (s) => '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" style="stroke:var(--hot);flex:0 0 auto" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c.6 3.2 4.6 5.2 4.6 9.6a4.6 4.6 0 0 1-9.2 0c0-1.7.8-2.9 1.7-3.9.3 1.6 1.2 2.3 1.9 2.3C10.6 8.8 10.4 5.8 12 3z"></path></svg>';
+const SLIDERS = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M4 8h10M18 8h2M4 16h2M10 16h10"></path><circle cx="16" cy="8" r="2"></circle><circle cx="8" cy="16" r="2"></circle></svg>';
+
+const FOLD_UP = '<svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 8 6 4.5 9.5 8"></path></svg>';
+const FOLD_DOWN = '<svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5 6 8 9.5 4.5"></path></svg>';
+
+function chg(fn) { const id = 'c' + Object.keys(acts).length; acts[id] = fn; return 'data-chg="' + id + '"'; }
+function act(fn) { const id = 'a' + Object.keys(acts).length; acts[id] = fn; return 'data-act="' + id + '"'; }
+function say(text) { ui.toast = text; clearTimeout(toastTimer); toastTimer = setTimeout(() => { ui.toast = ''; render(); }, 5200); render(); }
+function set(patch) { Object.assign(ui, patch); render(); }
+const go = (tab) => () => panels({ tab, query: '', sel: 0, top: true, settings: false, edit: null, inspect: null, detail: null });
+// The panel above and the next move below can each be put away, leaving the search bar.
+function panels(patch) { Object.assign(ui, patch); try { localStorage.setItem('hotroute-panels', (ui.top ? 't' : '') + (ui.bottom ? 'b' : '') || 'none'); } catch (e) { /* storage is off */ } render(); }
+
+async function load() {
+  try {
+    const r = await fetch('/api/state', { cache: 'no-store' });
+    const body = await r.json();
+    if (!r.ok) throw new Error(body.error || r.statusText);
+    // Draw again only when something changed, so focus and hover survive.
+    const seen = JSON.stringify(Object.assign({}, body, { now: null }));
+    if (seen === lastSeen && !loadError) return;
+    S = body; loadError = ''; lastSeen = seen;
+  } catch (e) { loadError = String(e.message || e); lastSeen = ''; }
+  render();
+}
+async function post(path, body, done) {
+  if (ui.busy) return;
+  ui.busy = true; render();
+  try {
+    const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) });
+    const out = await r.json();
+    if (!r.ok) throw new Error(out.error || r.statusText);
+    ui.busy = false;
+    const text = done(out);
+    await load();
+    say(text);
+  } catch (e) { ui.busy = false; say('That did not work: ' + (e.message || e)); }
+}
+const applyChange = (l) => () => post('/api/apply', { change: l.change }, () => { ui.tab = 'heat'; ui.query = ''; return l.task + ' on route ' + l.route + ' now goes to ' + l.candidate + '. U undoes it.'; });
+const undo = () => post('/api/undo', {}, (o) => { ui.query = ''; return o.message; });
+const replay = (r) => () => post('/api/replay', r, (o) => { ui.query = ''; return o.label + ' started. It calls the model for real.'; });
+
+// ---------- derived ----------
+function derive() {
+  const bar = S.rules.evidence_bar;
+  const lessons = S.lessons.slice().sort((a, b) => b.live_turns - a.live_turns || b.held - a.held);
+  const ready = lessons.filter((l) => l.standing === 'suggest');
+  const tried = (l) => l.judged + l.unjudged + l.failed;
+  const open = lessons.filter((l) => l.standing !== 'in_use' && l.standing !== 'keep' && l.judged < bar && l.live_turns > tried(l));
+  const unpriced = S.models.filter((m) => !m.priced);
+  const job = S.jobs.find((j) => j.status === 'running');
+  const tasks = S.tasks.slice().sort((a, b) => b.turns - a.turns);
+  // The busiest kind of work paired with a model nothing is known about.
+  let untested = null;
+  for (const t of tasks) for (const m of S.models) {
+    if (!m.callable) continue; // a replay needs a model hotroute can call by itself
+    const live = S.cells.some((c) => c.task === t.name && c.model === m.name);
+    const seen = S.lessons.some((l) => l.task === t.name && l.candidate === m.name);
+    if (!live && !seen && !untested) untested = { task: t.name, model: m.name, turns: t.turns };
+  }
+  return { bar, lessons, ready, open, unpriced, job, tasks, untested, tried, advice: S.advice || [] };
+}
+const need = (l, d) => Math.min(d.bar, l.live_turns);
+
+// ---------- pieces ----------
+function cases(n, of, cls, note) {
+  let dots = '';
+  for (let k = 0; k < of; k++) dots += '<span class="pip ' + (k < n ? cls : '') + '"></span>';
+  return '<div class="row" style="gap:10px"><span class="nw">' + dots + '</span><span class="sp"></span><span class="xs mu nw">' + esc(note) + '</span></div>';
+}
+function spark(trail) {
+  if (trail.length < 2) return '<div style="height:84px;display:flex;align-items:center"><div style="height:2px;width:100%;background:var(--grey);opacity:.7"></div></div>';
+  const X = (i) => (i / (trail.length - 1) * 100).toFixed(2) + '%';
+  const Y = (v, d) => ((42 - Math.max(-30, Math.min(30, v)) * 1.25 + d) / 84 * 100).toFixed(2) + '%';
+  const up = trail.map((v, i) => X(i) + ' ' + Y(v, -1.1)), dn = trail.map((v, i) => X(i) + ' ' + Y(v, 1.1)).reverse();
+  return '<div style="position:relative;height:84px"><div style="position:absolute;inset:0;clip-path:polygon(' + up.concat(dn).join(', ') + ');background:linear-gradient(to bottom,var(--hot) 0%,var(--hot) 24%,var(--grey) 44%,var(--grey) 56%,var(--ice) 76%,var(--ice) 100%)"></div></div>';
+}
+function gapWords(h) {
+  const g = h.gap_pct, fire = S.rules.fire_pct, ice = S.rules.ice_pct;
+  if (g == null) return { big: 'Level', style: '', line: fire + ' points from fire.' };
+  const big = g === 0 ? 'Level' : g > 0 ? g + '% better' : -g + '% worse';
+  if (g >= fire) return { big, style: 'color:var(--hot2)', line: 'Past the fire line.' };
+  if (g <= ice) return { big, style: 'color:var(--ice)', line: 'Past the ice line.' };
+  return { big, style: '', line: Math.round((fire - g) * 10) / 10 + ' points from fire.' };
+}
+const turnPath = (t) => [pretty(t.harness), t.route, t.task, t.model].map(esc).join(' → ');
+
+// ---------- views ----------
+function viewLive(d) {
+  const t = S.totals, w = gapWords(S.heat);
+  const line = (r, dot, tail, note) => '<div class="row" style="gap:10px"><span class="pip ' + dot + '" style="margin:0"></span><span class="mono sm dim">' + esc(r.id.slice(0, 12)) + '</span><span class="mono sm nw">' + turnPath(r) + tail + '</span><span class="sm mu sp nw">' + esc(note) + '</span></div>';
+  const flight = S.in_flight.map((f) => line(f, 'r', ' …', 'Waiting on ' + f.model + ' · ' + f.seconds + ' s')).join('');
+  const last = S.recent.slice(-3).reverse().map((r) => line(r, 'x', r.status === 'ok' ? '  ✓' : '', r.status === 'ok' ? ms(r.ms) : r.status === 'pending' ? 'no answer recorded' : r.status)).join('');
+  const stats = [t.median_ms != null ? ms(t.median_ms) + ' typical wait' : null, usd(t.spend) + ' spent' + (t.list_priced_turns ? ' at list prices' : '') + (t.unpriced_turns ? ', ' + plural(t.unpriced_turns, 'turn') + ' unpriced' : ''), t.cache_share != null ? Math.round(t.cache_share * 100) + '% from cache' : null, t.seconds_since_last > ACTIVE ? 'last turn ' + ago(t.seconds_since_last) : null].filter(Boolean).join(' · ');
+  return '<div class="stack"><div class="row" style="gap:22px"><div class="sp" role="img" aria-label="Recent turns against the usual time: ' + esc(w.big) + '">' + spark(S.heat.trail) + '<div class="xs dim mono" style="margin-top:4px">last ' + plural(S.heat.window, 'turn') + '</div></div>'
+    + '<div style="flex:0 0 230px;display:flex;flex-direction:column;gap:4px"><span class="n" style="' + w.style + '">' + esc(w.big) + '</span><span class="sm">' + esc(w.line) + '</span><span class="xs mu">' + (S.heat.pins.length ? 'Measured on live turns after your change.' : 'No route change yet to measure.') + '</span></div></div>'
+    + '<div style="display:flex;flex-direction:column;gap:7px">' + (flight || '<div class="sm mu">Nothing in flight.' + (last ? ' Latest turns:' : '') + '</div>' + last) + '</div>'
+    + '<div class="row" style="border-top:1px solid var(--line);padding-top:12px"><span class="xs mu mono sp">' + esc(stats) + '</span>' + (d.job ? '<span class="xs amb">' + esc(d.job.label) + ' running…</span>' : '') + '</div></div>';
+}
+function branchRows() {
+  const rows = [];
+  for (const r of S.routes) {
+    if (!r.branches.length) rows.push({ label: r.name + ' · any work', model: r.model || [].concat(r.efficient, r.capable).join(' / ') || '?', turns: 0, route: r.name });
+    for (const b of r.branches) rows.push({ label: r.name + ' · ' + b.task, model: b.model || '?', turns: b.turns, pinned: b.pinned, route: r.name, task: b.task });
+  }
+  return rows.sort((a, b) => b.turns - a.turns);
+}
+function viewRoutes(d) {
+  const all = branchRows(), shown = all.slice(0, 6), total = Math.max(1, S.totals.turns), H = 44 + shown.length * 52, mid = H / 2;
+  let svg = '<svg role="img" aria-label="Routes: ' + plural(shown.length, 'branch', 'branches') + ' from one request" width="100%" viewBox="0 0 900 ' + H + '" style="max-width:900px">'
+    + '<rect x="0" y="' + (mid - 18) + '" width="92" height="36" rx="11" style="fill:var(--soft);stroke:var(--line2)"></rect><text x="46" y="' + (mid + 5) + '" text-anchor="middle">request</text>';
+  shown.forEach((b, k) => {
+    const y = 44 + k * 52;
+    const l = d.lessons.find((x) => x.route === b.route && x.task === b.task && x.standing !== 'keep');
+    const col = b.pinned || (l && l.standing === 'suggest') ? 'var(--hot)' : l ? 'var(--amb)' : 'var(--grey)';
+    const sw = (1.5 + 4 * b.turns / total).toFixed(1);
+    svg += '<path d="M92 ' + mid + ' C150 ' + mid + ' 150 ' + y + ' 210 ' + y + '" fill="none" style="stroke:' + col + '" stroke-width="' + sw + '" stroke-linecap="round"></path>'
+      + '<rect x="210" y="' + (y - 16) + '" width="170" height="32" rx="10" style="fill:var(--soft);stroke:' + col + '"></rect><text x="295" y="' + (y + 4) + '" text-anchor="middle">' + esc(b.label) + '</text>'
+      + '<line x1="380" y1="' + y + '" x2="430" y2="' + y + '" style="stroke:' + col + '" stroke-width="' + sw + '"></line>'
+      + '<rect x="430" y="' + (y - 16) + '" width="110" height="32" rx="10" style="fill:' + (b.pinned ? 'var(--hota)' : 'var(--soft)') + ';stroke:' + (b.pinned ? 'var(--hot)' : 'var(--line2)') + '"></rect><text x="485" y="' + (y + 4) + '" text-anchor="middle">' + esc(b.model) + '</text>';
+    for (let p = 0; p < 20; p++) svg += '<circle cx="' + (572 + p * 16) + '" cy="' + y + '" r="5" style="fill:' + (l && p < l.held ? col : 'var(--track)') + '"></circle>';
+  });
+  return '<div class="stack" style="gap:10px">' + svg + '</svg><div class="xs dim">Line weight is traffic. Each dot is a replayed turn that held up, out of ' + d.bar + '. A red model box is a change you made.' + (all.length > shown.length ? ' ' + plural(all.length - shown.length, 'quieter branch', 'quieter branches') + ' not shown.' : '') + '</div></div>';
+}
+function lessonCard(l, d) {
+  const proven = l.standing === 'suggest' && l.judged >= d.bar, hot = l.standing === 'suggest' || l.standing === 'in_use';
+  const title = l.standing === 'in_use' ? esc(l.task) + ' now goes to ' + esc(l.candidate) + '.'
+    : l.standing === 'keep' ? 'Keep ' + esc(l.original) + ' for ' + esc(l.task) + '.'
+    : proven ? 'Proven on ' + l.held + ' of ' + l.judged + '.'
+    : l.standing === 'few' ? 'Too few ' + esc(l.task) + ' replays to call.' : 'For ' + esc(l.task) + ', ' + esc(l.candidate) + ' held its own.';
+  const eyebrow = (l.standing === 'in_use' ? 'In practice' : 'Lesson') + ' · ' + l.route + ' · ' + l.task;
+  if (ui.inspect === l.change && l.example) {
+    const e = l.example;
+    return '<div class="card"><span class="eb amb">' + esc(eyebrow) + ' · where it did worse</span>'
+      + '<div class="quote">' + esc(e.original || 'The original answer was not stored.') + '<div class="eb" style="margin-top:6px">' + esc(l.original) + ' · original · ' + ms(e.original_ms) + '</div></div>'
+      + '<div class="quote h2">' + esc(e.candidate || 'The replayed answer was not stored.') + '<div class="eb" style="margin-top:6px">' + esc(l.candidate) + ' · replay · ' + ms(e.candidate_ms) + '</div></div>'
+      + '<span class="sm">' + esc(e.reason || '') + '</span><span class="sp"></span><button class="lnk" ' + act(() => set({ inspect: null })) + '>← Back</button></div>';
+  }
+  const eq = '<div class="row"><div class="tile" style="flex:1;align-items:center"><span class="eb">' + esc(l.original) + '</span><span class="n">' + esc(ms(l.original_ms)) + '</span></div><span style="font-size:26px;font-weight:300">' + (l.worse ? '≠' : '=') + '</span><div class="tile' + (hot ? ' on' : '') + '" style="flex:1;align-items:center"><span class="eb' + (hot ? ' hot' : '') + '">' + esc(l.candidate) + ' · replay</span><span class="n">' + esc(ms(l.candidate_ms)) + '</span></div></div>';
+  const extra = [l.unjudged ? l.unjudged + ' could not be ranked' : '', l.failed ? l.failed + ' failed' : ''].filter(Boolean).join(', ');
+  const routesLink = '<button class="lnk" ' + act(go('routes')) + '>Open Routes →</button>';
+  const foot = l.standing === 'in_use' ? '<span class="xs mu sp">Changed in Routes. Undo it there.</span>' + routesLink
+    : proven ? '<span class="xs mu sp">Nothing has changed yet. The route changes in Routes.</span>' + routesLink
+    : '<span class="xs mu sp">' + (l.live_turns <= d.tried(l) ? 'Every stored ' + esc(l.task) + ' turn has been replayed. More live turns are needed.' : plural(d.bar - l.judged, 'more replay') + ' reach the bar of ' + d.bar + '. Live traffic is untouched.') + '</span>' + (l.example ? '<button class="lnk" ' + act(() => set({ inspect: l.change })) + '>Inspect where it did worse ↗</button>' : '');
+  return '<div class="card' + (hot ? ' hot' : '') + '"><span class="eb ' + (hot ? 'hot' : 'amb') + '">' + esc(eyebrow) + '</span><h3>' + title + '</h3>' + eq
+    + '<div class="row" style="align-items:baseline"><span class="n">' + l.held + '<small>/' + l.judged + ' held up</small></span><span class="sp"></span><span class="n">' + (l.candidate_cost != null ? esc(usd(l.candidate_cost)) + '<small>a turn, list price</small>' : '<small>no price set</small>') + '</span></div>'
+    + cases(l.held, d.bar, hot ? 'r' : 'a', l.judged + ' of ' + d.bar + ' cases' + (extra ? ' · ' + extra : '')) + '<span class="sp"></span><div class="row">' + foot + '</div></div>';
+}
+function viewLessons(d) {
+  if (!d.lessons.length) return '<div class="stack"><div class="sm mu">No replays yet. A replay resends stored turns to another model and compares the answers. Nothing live changes.</div></div>';
+  return '<div class="g" style="align-items:stretch;gap:14px">' + d.lessons.slice(0, 2).map((l) => lessonCard(l, d)).join('') + '</div>' + (d.lessons.length > 2 ? '<div class="xs dim">' + plural(d.lessons.length - 2, 'more lesson') + ' not shown. Search for a kind of work to find it.</div>' : '');
+}
+function viewModels(d) {
+  const models = S.models, slow = Math.max(1, ...models.map((m) => m.median_ms || 0));
+  let grid = '<div style="display:grid;grid-template-columns:120px repeat(' + models.length + ',1fr);gap:12px;width:100%;align-items:center"><span class="xs dim">bar = wait</span>';
+  for (const m of models) grid += '<div style="display:flex;flex-direction:column;gap:6px"><span class="mono">' + esc(m.name) + '</span><div style="height:5px;border-radius:3px;background:var(--tx);width:' + (m.median_ms ? Math.max(6, Math.round(m.median_ms / slow * 100)) : 0) + '%"></div><span class="xs mu mono">' + esc(m.median_ms ? ms(m.median_ms) : 'no turns') + ' · ' + esc(m.avg_cost != null ? usd(m.avg_cost) : m.turns ? 'no price' : '—') + '</span></div>';
+  for (const t of d.tasks.slice(0, 4)) {
+    grid += '<span class="mono">' + esc(t.name) + '<span class="xs dim"> · ' + t.turns + '</span></span>';
+    const usual = S.cells.filter((c) => c.task === t.name).sort((a, b) => b.turns - a.turns)[0];
+    for (const m of models) {
+      const cell = S.cells.find((c) => c.task === t.name && c.model === m.name);
+      const l = S.lessons.filter((x) => x.task === t.name && x.candidate === m.name).sort((a, b) => b.judged - a.judged)[0];
+      const picked = ui.pick && ui.pick.task === t.name && ui.pick.model === m.name;
+      if (l && l.standing === 'in_use') grid += '<div class="tile on mt"><span style="color:var(--hot2)">✓</span><span class="sm"><b>in use</b> · ' + l.held + ' of ' + l.judged + '</span></div>';
+      else if (l && l.standing === 'suggest') grid += '<div class="tile on mt"><span style="color:var(--hot2)">✓</span><span class="sm">held ' + l.held + ' of ' + l.judged + '</span></div>';
+      else if (l && l.standing === 'keep') grid += '<div class="tile mt"><span class="dim">✕</span><span class="sm mu">worse on ' + l.worse + ' of ' + l.judged + '</span></div>';
+      else if (l) grid += '<div class="tile few mt"><span class="amb">?</span><span class="sm mu">' + l.held + ' of ' + l.judged + ', too few</span></div>';
+      else if (cell) grid += '<div class="tile mt"><span class="sm mu">' + (usual && usual.model === m.name ? 'baseline' : 'live') + ' · ' + plural(cell.turns, 'turn') + '</span></div>';
+      else grid += '<button class="tile no mt' + (picked ? ' sel' : '') + '" ' + act(() => set({ pick: picked ? null : { task: t.name, model: m.name, turns: t.turns } })) + '><span class="dim">+</span><span class="sm dim">untested</span></button>';
+    }
+  }
+  grid += '</div>';
+  const rec = ui.pick || d.untested;
+  const row = rec ? '<div class="row" style="border-top:1px solid var(--line);padding-top:12px;gap:12px"><span class="eb hot nw">' + (ui.pick ? 'Your pick' : 'Recommended by volume') + '</span><span class="mono sm nw">' + esc(rec.task) + ' · ' + esc(rec.model) + '</span><span class="xs mu sp">' + esc(rec.task) + ' is ' + rec.turns + ' of your ' + S.totals.turns + ' turns, and ' + esc(rec.model) + ' has never been compared on it.</span></div>' : '';
+  return '<div class="stack" style="gap:14px">' + grid + row + '</div>';
+}
+function dial(pos, ghost, label) {
+  const cx = 180, cy = 170, r = 140, pt = (a, rr) => [cx + rr * Math.cos(a * Math.PI / 180), cy - rr * Math.sin(a * Math.PI / 180)];
+  const arc = (a0, a1) => { const [x0, y0] = pt(a0, r), [x1, y1] = pt(a1, r); return 'M' + x0.toFixed(1) + ' ' + y0.toFixed(1) + ' A' + r + ' ' + r + ' 0 0 1 ' + x1.toFixed(1) + ' ' + y1.toFixed(1); };
+  const needle = (p, col, sw, dash) => { const [x, y] = pt(180 - 180 * p, r - 26); return '<line x1="' + cx + '" y1="' + cy + '" x2="' + x.toFixed(1) + '" y2="' + y.toFixed(1) + '" style="stroke:' + col + '" stroke-width="' + sw + '" stroke-linecap="round" ' + (dash || '') + '></line>'; };
+  const col = pos <= .25 ? 'var(--ice)' : pos >= .75 ? 'var(--hot)' : 'var(--tx)';
+  return '<svg role="img" aria-label="' + esc(label) + '" width="330" height="174" viewBox="0 0 360 190" style="flex:0 0 auto"><path d="' + arc(180, 137) + '" fill="none" style="stroke:var(--icea)" stroke-width="20" stroke-linecap="round"></path><path d="' + arc(131, 49) + '" fill="none" style="stroke:var(--track)" stroke-width="20"></path><path d="' + arc(43, 0) + '" fill="none" style="stroke:var(--firearc)" stroke-width="20" stroke-linecap="round"></path>'
+    + (ghost != null ? needle(ghost, 'var(--hot)', 3, 'stroke-dasharray="5 6"') : '') + needle(pos, col, 6) + '<circle cx="' + cx + '" cy="' + cy + '" r="10" style="fill:' + col + '"></circle></svg>';
+}
+// Fire and ice sit at three quarters and one quarter of the dial.
+function heatPos(g) { const p = g >= 0 ? .5 + g / S.rules.fire_pct * .25 : .5 - g / S.rules.ice_pct * .25; return Math.max(.04, Math.min(.96, p)); }
+function viewHeat(d) {
+  const h = S.heat, t = S.totals;
+  const best = d.ready[0] || d.lessons.find((l) => l.projected_pct != null && l.standing !== 'in_use' && l.standing !== 'keep');
+  const ghost = !h.pins.length && best && best.projected_pct != null ? heatPos(best.projected_pct) : null;
+  const stat = (v, unit, label) => '<div><div class="n">' + esc(v) + '<small>' + esc(unit) + '</small></div><div class="xs dim" style="margin-top:6px">' + esc(label) + '</div></div>';
+  const top = '<div class="row" style="gap:36px;align-items:flex-end">' + stat(t.median_ms != null ? Math.round(t.median_ms) : '—', 'ms', 'typical wait') + stat(t.median_tokens != null ? Math.round(t.median_tokens).toLocaleString() : '—', '', 'tokens a turn') + (h.gap_pct != null ? stat(Math.abs(h.gap_pct), '%', h.gap_pct >= 0 ? 'faster since your change' : 'slower since your change') : '') + '</div>';
+  const pins = h.pins.map((p) => '<div class="srow"><span class="mono">' + esc(p.route + ' · ' + p.task + ' → ' + p.model) + '</span><span class="sp"></span><span class="xs mu">' + (p.gap_pct != null ? ms(p.baseline_ms) + ' → ' + ms(p.now_ms) + ' on ' + plural(p.live_turns, 'live turn') : 'waiting for live turns: ' + p.live_turns + ' of ' + p.needed) + '</span><span class="val">' + (p.gap_pct != null ? (p.gap_pct >= 0 ? '+' : '') + p.gap_pct + '%' : 'not called') + '</span></div>').join('');
+  const note = h.pins.length ? pins : '<div class="sm mu">' + (ghost != null ? 'The dashed needle is where replays suggest sending ' + esc(best.task) + ' to ' + esc(best.candidate) + ' would take you: ' + (best.projected_pct >= 0 ? best.projected_pct + '% faster.' : -best.projected_pct + '% slower.') : 'Nothing has changed yet, so there is nothing to measure.') + '</div>';
+  return '<div class="g">' + dial(h.gap_pct != null ? heatPos(h.gap_pct) : .5, ghost, 'Heat dial: ' + h.state) + '<div class="sp" style="display:flex;flex-direction:column;gap:14px">' + top + '<div>' + note + '</div><div class="xs dim">Fire is ' + S.rules.fire_pct + '% faster on live turns after a change. Ice is ' + -S.rules.ice_pct + '% slower. A change needs ' + S.rules.live_turns_to_call + ' live turns before it is called.</div></div></div>';
+}
+// ---------- sessions: what a piece of work cost and how the cache held ----------
+const pct = (r) => r == null ? '—' : Math.round(r * 100);
+const kTokens = (n) => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1000 ? Math.round(n / 1000) + 'k' : String(n);
+function viewSessions() {
+  const t = S.session_totals, c = t.cold, cold = c.switch + c.idle + c.prefix + c.other;
+  if (!t.sessions) return '<div class="stack"><div class="sm mu">No sessions yet. A session is one run of a tool; its turns are added up here.</div></div>';
+  const stat = (v, unit, label) => '<div><div class="n">' + esc(v) + '<small>' + esc(unit) + '</small></div><div class="xs dim" style="margin-top:6px">' + esc(label) + '</div></div>';
+  const top = '<div class="row" style="gap:36px;align-items:flex-end">'
+    + stat(t.cost_per_ok_session != null ? usd(t.cost_per_ok_session) : '—', '', 'a session that ended ok' + (t.cost_per_ok_session != null ? ' (' + t.priced_ok_sessions + ' priced)' : ''))
+    + stat(pct(t.cache_rate), t.cache_rate == null ? '' : '%', 'of input read from cache')
+    + stat(t.switches, '', 'model changes mid-session')
+    + stat(t.held, '', 'changes held to keep cache')
+    + stat(cold, '', 'cold turns · ' + kTokens(t.cold_tokens) + ' tokens paid in full') + '</div>';
+  const why = cold ? 'Cold after: model change ' + c.switch + ' · idle past ' + S.config.cache_ttl_seconds + ' s ' + c.idle + ' · request start changed ' + c.prefix + ' · other ' + c.other : 'No turn after a session\'s first has read nothing from cache.';
+  const rows = S.sessions.slice(-5).reverse().map((r) => {
+    const coldN = r.cold.switch + r.cold.idle + r.cold.prefix + r.cold.other;
+    const cost = !r.ok ? 'no answer' : usd(r.cost) + (r.unpriced ? ' +' : '');
+    const bits = [plural(r.turns, 'turn'), r.errors ? r.errors + ' failed' : null, r.cache_rate != null && r.ok ? pct(r.cache_rate) + '% cached' : null, r.switches ? plural(r.switches, 'change') : null, r.held ? r.held + ' held' : null, coldN ? coldN + ' cold' : null, r.peak_context_tokens ? 'peak ' + kTokens(r.peak_context_tokens) : null].filter(Boolean).join(' · ');
+    return '<div class="srow"><span class="pip ' + (r.outcome === 'ok' ? 'x' : 'r') + '" style="margin:0"></span><span class="mono sm dim">' + esc(r.session_id.slice(0, 8)) + '</span><span class="mono sm nw">' + esc(pretty(r.harness)) + ' → ' + esc(r.models.join(', ')) + '</span><span class="sp"></span><span class="xs mu nw">' + esc(bits) + ' · ' + esc(ago(r.seconds_ago)) + '</span><span class="val">' + esc(cost) + '</span></div>';
+  }).join('');
+  return '<div class="stack" style="gap:12px">' + top + '<div class="xs dim">' + esc(why) + '</div><div>' + rows + '</div>'
+    + (S.sessions.some((r) => r.unpriced) ? '<div class="xs dim">+ means some turns had no price. Ended ok means the latest turn was answered; it does not judge the work.</div>' : '') + '</div>';
+}
+// ---------- settings: connect tools, edit the config ----------
+const TOOL_NAMES = { claude: 'Claude Code', codex: 'Codex', agy: 'Antigravity' };
+const TOOL_SEEN = { claude: 'claude', codex: 'codex', agy: 'antigravity' };
+const runCommand = (tool) => S.connect.command + ' run ' + tool;
+function copy(text, what) {
+  const done = () => say(what + ' copied. Paste it in a terminal.');
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, () => say(text));
+  else say(text);
+}
+// "Always" writes the gateway into the tool's own settings; asked twice because it moves all of that tool's work.
+const toggleTool = (t) => () => {
+  const on = !S.connect.connected[t], name = TOOL_NAMES[t];
+  if (on && ui.confirm !== t) return set({ confirm: t, toast: '' });
+  ui.confirm = null;
+  post('/api/connect', { tool: t, on }, () => on ? name + ' now always goes through hotroute. Sessions already open keep their old settings.' : name + ' is back on its own settings.');
+};
+const fval = (id) => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
+const fnum = (id) => { const v = fval(id); return v === '' || isNaN(+v) ? null : +v; };
+async function sendConfig(steps, text) {
+  if (ui.busy) return;
+  ui.busy = true;
+  try {
+    for (const step of steps) {
+      const r = await fetch('/api/config', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(step) });
+      const out = await r.json();
+      if (!r.ok) throw new Error(out.error || r.statusText);
+    }
+    ui.busy = false; ui.edit = null;
+    await load(); say(text + ' U undoes it.');
+  } catch (e) { ui.busy = false; await load(); say('That did not work: ' + (e.message || e)); }
+}
+function saveEdit() {
+  const e = ui.edit; if (!e) return;
+  const name = fval('f-name');
+  if (!name) return say('Give it a name first.');
+  if (e.kind === 'model') {
+    const formats = fval('f-formats').split(',').map((x) => x.trim()).filter(Boolean);
+    return sendConfig([{ op: 'set_model', name, provider: fval('f-provider'), model: fval('f-model') || null, api_key_env: fval('f-key') || null, base_url: fval('f-url') || null, formats, input_price: fnum('f-in'), output_price: fnum('f-out'), cache_markers: fval('f-markers') === 'on', aws_region: fval('f-aws-region'), aws_role_arn: fval('f-aws-role'), vertex_project: fval('f-gcp-project'), vertex_region: fval('f-gcp-region'), azure_resource: fval('f-az-resource'), azure_resource_type: fval('f-az-type'), azure_api_version: fval('f-az-version'), azure_project: fval('f-az-project') }], 'Saved model ' + name + '.');
+  }
+  const engine = fval('f-engine');
+  const steps = [engine === 'alias' ? { op: 'set_route', name, engine, model: fval('f-model'), pin: fval('f-pin') || null } : { op: 'set_route', name, engine, efficient: [fval('f-efficient')], capable: [fval('f-capable')], pin: fval('f-pin') || null }];
+  const old = S.routes.find((r) => r.name === name);
+  for (const t of S.rules.task_types) {
+    const was = old ? ((old.branches.find((b) => b.task === t && b.pinned) || {}).model || '') : '';
+    const now = fval('f-task-' + t);
+    if (now !== was) steps.push({ op: 'set_branch', route: name, task: t, model: now || null });
+  }
+  return sendConfig(steps, 'Saved route ' + name + '.');
+}
+const removeEdit = () => { const e = ui.edit; return sendConfig([{ op: e.kind === 'model' ? 'remove_model' : 'remove_route', name: e.name }], 'Removed ' + e.name + '.'); };
+const editModel = (name) => () => set({ settings: true, edit: { kind: 'model', name: name || '', isNew: !name }, query: '' });
+const editRoute = (name) => () => { const r = S.routes.find((x) => x.name === name); set({ settings: true, edit: { kind: 'route', name: name || '', isNew: !name, engine: r ? r.engine : 'alias' }, query: '' }); };
+
+function viewEdit() {
+  const e = ui.edit;
+  const fld = (label, html, hint) => '<label class="fld"><span class="eb">' + label + '</span>' + html + (hint ? '<span class="xs dim">' + esc(hint) + '</span>' : '') + '</label>';
+  const inp = (id, v, ph, ro) => '<input class="in" id="' + id + '" value="' + esc(v == null ? '' : v) + '" placeholder="' + esc(ph || '') + '"' + (ro ? ' readonly' : '') + ' autocomplete="off" spellcheck="false">';
+  const sel = (id, opts, v, extra) => '<select class="in" id="' + id + '" ' + (extra || '') + '>' + opts.map((o) => { const p = Array.isArray(o) ? o : [o, o]; return '<option value="' + esc(p[0]) + '"' + (p[0] === v ? ' selected' : '') + '>' + esc(p[1]) + '</option>'; }).join('') + '</select>';
+  const names = S.models.map((m) => m.name);
+  const buttons = '<div class="row" style="gap:10px;margin-top:14px"><button class="btn" ' + act(saveEdit) + '>Save <span class="kbd">↵</span></button><button class="sbtn" ' + act(() => set({ edit: null })) + '>Cancel</button><span class="sp"></span>' + (e.isNew ? '' : '<button class="sbtn" ' + act(removeEdit) + '>Remove ' + esc(e.name) + '</button>') + '</div>';
+  if (e.kind === 'model') {
+    const m = S.models.find((x) => x.name === e.name) || { provider: 'anthropic', formats: [] };
+    const providers = ['anthropic', 'openAI', 'gemini', 'vertex', 'bedrock', 'azure', 'custom'];
+    if (m.provider && !providers.includes(m.provider)) providers.push(m.provider);
+    const prov = e.provider || m.provider, isCloud = ['bedrock', 'vertex', 'azure'].includes(prov);
+    // A cloud provider is reached with the account signed in on this machine, and needs to know where.
+    const cloud = prov === 'bedrock' ? fld('AWS region', inp('f-aws-region', m.aws_region, 'us-east-1'), 'Uses your AWS sign-in: environment, profile or SSO.') + fld('Role to assume', inp('f-aws-role', m.aws_role_arn, 'none'), 'Optional role ARN.')
+      : prov === 'vertex' ? fld('Google Cloud project', inp('f-gcp-project', m.vertex_project, 'my-project'), 'Uses gcloud application default credentials.') + fld('Region', inp('f-gcp-region', m.vertex_region, 'global'))
+      : prov === 'azure' ? fld('Azure resource', inp('f-az-resource', m.azure_resource, 'myresource'), 'As in myresource.openai.azure.com.') + fld('Resource type', sel('f-az-type', [['', 'Azure OpenAI'], ['foundry', 'AI Foundry'], ['aiServices', 'AI Services']], m.azure_resource_type === 'openAI' ? '' : m.azure_resource_type || '')) + fld('API version', inp('f-az-version', m.azure_api_version, 'default')) + fld('Foundry project', inp('f-az-project', m.azure_project, 'same as resource'))
+      : '';
+    return '<div class="form" style="padding:14px 0 4px;width:100%"><div class="formg">'
+      + fld('Name', inp('f-name', e.name, 'sonnet', !e.isNew), 'What routes call it.')
+      + fld('Provider', sel('f-provider', providers, prov, chg((v) => { ui.edit.provider = v; render(); })))
+      + fld('Provider model id', inp('f-model', m.provider_model && m.provider_model !== e.name ? m.provider_model : (e.isNew ? '' : m.provider_model), prov === 'bedrock' ? 'us.anthropic.claude-sonnet-5-6' : prov === 'azure' ? 'your deployment name' : 'claude-sonnet-5-6'), prov === 'azure' ? 'The deployment name.' : 'Sent to the provider as is.')
+      + fld('Key variable', inp('f-key', m.api_key_env, isCloud ? 'none: use this machine\'s cloud sign-in' : 'none: use the tool\'s sign-in'), 'A name such as OPENAI_API_KEY, never the key.')
+      + cloud
+      + fld('Input price', inp('f-in', m.input_price, 'list price'), 'USD per million tokens.')
+      + fld('Output price', inp('f-out', m.output_price, 'list price'), 'USD per million tokens.')
+      + fld('Address', inp('f-url', m.base_url, 'provider default'), 'Only for a custom provider.')
+      + fld('Cache markers', sel('f-markers', [['', 'The client adds its own'], ['on', 'Added by the gateway']], m.cache_markers ? 'on' : ''), 'For your own agents. Claude Code marks its own.')
+      + fld('Formats', inp('f-formats', (m.formats || []).join(', '), 'completions, messages, responses'), 'Only for a custom provider.')
+      + '</div><span class="xs dim" style="display:block;margin-top:10px">Keys are read from the environment hotroute starts in, or from ' + esc(S.connect.env_file) + '. A new key needs hotroute restarted.</span>' + buttons + '</div>';
+  }
+  const r = S.routes.find((x) => x.name === e.name) || { branches: [] };
+  const pinned = (t) => (r.branches.find((b) => b.task === t && b.pinned) || {}).model || '';
+  const pick = e.engine === 'alias'
+    ? fld('Model', sel('f-model', names, r.model || names[0]), 'Every turn goes here unless fixed below.')
+    : fld('Easy turns go to', sel('f-efficient', names, (r.efficient || [])[0] || names[0])) + fld('Hard turns go to', sel('f-capable', names, (r.capable || [])[0] || names[names.length - 1]));
+  return '<div class="form" style="padding:14px 0 4px;width:100%"><div class="formg">'
+    + fld('Name', inp('f-name', e.name, 'code', !e.isNew), 'What a tool asks for as its model.')
+    + fld('How it picks', sel('f-engine', [['alias', 'Always one model'], ['libsy', 'By how hard the turn is']], e.engine, chg((v) => { ui.edit.engine = v; render(); })))
+    + pick + fld('A session stays on its model', sel('f-pin', [['warm', 'While its cache is warm'], ['session', 'For the whole session'], ['off', 'Never: decide every turn']], r.pin || 'warm'), 'Changing model mid-session re-reads the whole context at full price.') + '</div><span class="eb" style="display:block;margin:14px 0 8px">Fixed by kind of work</span><div class="formg">'
+    + S.rules.task_types.map((t) => fld(t, sel('f-task-' + t, [['', 'follows the route']].concat(names.map((n) => [n, n])), pinned(t)))).join('')
+    + '</div>' + buttons + '</div>';
+}
+
+function viewSettings() {
+  if (ui.edit) return viewEdit();
+  const card = (title, rows, foot, extra) => '<div class="card"><div class="row" style="margin-bottom:4px"><span class="eb">' + title + '</span><span class="sp"></span>' + (extra || '') + '</div>' + rows.join('') + '<span class="sp"></span><span class="xs dim" style="margin-top:6px">' + esc(foot) + '</span></div>';
+  const row = (name, detail, val, warn, run) => '<' + (run ? 'button' : 'div') + ' class="srow' + (run ? ' click' : '') + '" ' + (run ? act(run) : '') + '><span class="mono">' + esc(name) + '</span><span class="sp"></span><span class="xs mu">' + esc(detail) + '</span>' + (val ? '<span class="val">' + (warn ? '<span class="amb">' + esc(val) + '</span>' : esc(val)) + '</span>' : '') + '</' + (run ? 'button' : 'div') + '>';
+  const c = S.config, k = S.connect;
+  const tools = k.tools.map((t) => {
+    const h = S.harnesses.find((x) => x.name.toLowerCase().includes(TOOL_SEEN[t]));
+    return '<div class="srow"><span>' + TOOL_NAMES[t] + '</span><span class="sp"></span><span class="xs mu">' + 'asks for ' + esc(k.routes[t] || '?') + ' · ' + (h ? plural(h.turns, 'turn') + ' · last ' + ago(h.seconds_ago) : 'no turns seen') + '</span><button class="sbtn" title="Start it once through hotroute" ' + act(() => copy(runCommand(t), 'The ' + TOOL_NAMES[t] + ' command')) + '>Copy command</button><button class="sbtn" style="' + (k.connected[t] ? 'border-color:var(--hotb);color:var(--hot2)' : '') + '" title="' + (k.connected[t] ? 'Every session goes through hotroute. Click to put its settings back.' : 'Write hotroute into its settings so every session goes through it.') + '" ' + act(toggleTool(t)) + '>' + (k.connected[t] ? 'Always on' : 'Always') + '</button></div>';
+  });
+  const other = S.harnesses.filter((h) => !k.tools.some((t) => h.name.toLowerCase().includes(TOOL_SEEN[t]))).map((h) => row(pretty(h.name), plural(h.turns, 'turn') + ' · last ' + ago(h.seconds_ago), ''));
+  const keyOf = (m) => !m.api_key_env ? [m.callable ? 'cloud sign-in' : 'tool sign-in', false] : m.key_present ? ['key set', false] : [m.api_key_env + ' missing', true];
+  const describe = (r) => r.engine === 'alias' ? 'always ' + r.model : 'easy → ' + (r.efficient || []).join(', ') + ' · hard → ' + (r.capable || []).join(', ');
+  const fixed = (r) => r.branches.filter((b) => b.pinned).length;
+  const pick = (opts, v, fn) => '<span class="form"><select class="in" style="height:26px;width:auto;font-size:12px" ' + chg(fn) + '>' + opts.map((o) => '<option value="' + esc(o[0]) + '"' + (o[0] === v ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select></span>';
+  const setting = (name, detail, control) => '<div class="srow"><span class="mono">' + name + '</span><span class="sp"></span><span class="xs mu">' + detail + '</span>' + control + '</div>';
+  const one = (op) => (v) => sendConfig([op(v)], 'Saved.');
+  return '<div class="setg">'
+    + card('Connect', tools.concat(other).concat([row('Start at login', k.autostart ? 'kept running by the system' : 'run: hotroute autostart on', k.autostart ? 'on' : 'off', !k.autostart && k.tools.some((t) => k.connected[t]))]), k.gateway_up ? 'Copy command starts a tool through hotroute once. Always writes it into the tool\'s settings.' : 'The gateway at ' + c.gateway + ' is not answering. Start hotroute with "up", not "serve".')
+    + card('Models', S.models.map((m) => { const key = keyOf(m); return row(m.name, m.provider + ' · ' + m.provider_model, key[0], key[1], editModel(m.name)); }), 'Click a model to change its provider, key variable or price.', '<button class="sbtn" ' + act(editModel('')) + '>Add model</button>')
+    + card('Routes', S.routes.map((r) => row(r.name, describe(r), fixed(r) ? fixed(r) + ' fixed' : '', false, editRoute(r.name))), 'A tool asks for a route by name. Click one to change where it sends work.', '<button class="sbtn" ' + act(editRoute('')) + '>Add route</button>')
+    + card('Testing', [
+      setting('Judge', 'compares replay answers', pick([['', 'structure only']].concat(c.jev && c.jev.key_present ? [['jev:', 'Jev (Typesafe)']] : []).concat(S.models.map((m) => [m.name, m.name])), c.jev && c.jev.judge ? 'jev:' : c.judge || '', (v) => sendConfig(v === 'jev:' ? [{ op: 'set_jev', judge: true }] : (c.jev ? [{ op: 'set_jev', judge: false }] : []).concat([{ op: 'set_judge', model: v || null }]), 'Saved.'))),
+      setting('Capture', 'what is stored on this machine', pick([['content', 'requests and answers'], ['metadata', 'sizes and timing only']], c.capture, one((v) => ({ op: 'set_capture', mode: v })))),
+      setting('Cache lifetime', 'a session idle longer may change model', pick([[String(c.cache_ttl_seconds), c.cache_ttl_seconds + ' s']].concat([['300', '5 min'], ['3600', '1 hour']].filter((o) => o[0] !== String(c.cache_ttl_seconds))), String(c.cache_ttl_seconds), one((v) => ({ op: 'set_cache', ttl_seconds: +v })))),
+    ], c.capture === 'content' ? 'Replays never touch live traffic. A change needs ' + S.rules.evidence_bar + ' replays.' : 'Replays need requests and answers to be stored.')
+    + '</div>';
+}
+
+// ---------- the one next move ----------
+function nextMove(d) {
+  const none = (title, line) => ({ title, line, label: '', run: null });
+  const close = () => set({ settings: false });
+  if (ui.settings) {
+    if (ui.edit) return { title: (ui.edit.isNew ? 'New ' : 'Editing ') + ui.edit.kind + (ui.edit.name ? ' ' + ui.edit.name : '') + '.', line: 'Saving writes ' + S.connect.config_file + ' and takes effect at once. U undoes it.', label: 'Save', run: saveEdit };
+    if (ui.confirm) { const t = ui.confirm, name = TOOL_NAMES[t]; return { title: 'Send all ' + name + ' work through hotroute?', line: 'This edits ' + name + '\'s own settings. Every session then asks for route ' + S.connect.routes[t] + (t === 'claude' ? ' on your Claude sign-in' : ' on your API key, not your subscription') + ', and fails while hotroute is stopped. Always on turns it back off.', label: 'Connect ' + name, run: toggleTool(t) }; }
+    const missing = S.models.find((x) => x.api_key_env && !x.key_present);
+    if (missing) return { title: missing.name + ' has no key yet.', line: 'Put ' + missing.api_key_env + '=... in ' + S.connect.env_file + ' and restart hotroute. Until then turns sent to ' + missing.name + ' fail.', label: 'Edit ' + missing.name, run: editModel(missing.name) };
+    if (!S.totals.turns) return { title: 'Start a tool through hotroute.', line: 'Copy a command from Connect and run it in a terminal. Its turns appear here as they happen.', label: 'Copy Claude Code command', run: () => copy(runCommand('claude'), 'The Claude Code command') };
+    const m = d.unpriced[0];
+    return m ? { title: 'Set a price for ' + m.name + '.', line: 'Spend stays incomplete until it has one.', label: 'Edit ' + m.name, run: editModel(m.name) }
+      : { title: 'Everything is linked.', line: 'Route table ' + S.config.route_table + '.', label: 'Close', key: 'esc', run: close };
+  }
+  if (d.job) return none(d.job.label + ' is running.', 'It calls the model for real. The result appears in Lessons when it finishes.');
+  if (!S.totals.turns) return { title: 'No turns yet. Connect a tool.', line: 'Nothing here is sample data. The page fills in as your own turns pass through ' + S.config.gateway + '.', label: 'Open Connect', key: ',', run: () => set({ settings: true }) };
+  const change = (l) => ({ title: 'Send ' + l.task + ' on ' + l.route + ' to ' + l.candidate + '.', line: l.held + ' of ' + l.judged + ' held up' + (l.judged < d.bar ? ', short of the ' + d.bar + ' bar' : '') + '. One command undoes it.', label: 'Change route', run: applyChange(l) });
+  const more = (l) => { const n = need(l, d); return { title: 'Replay ' + n + ' ' + l.task + ' turns on ' + l.candidate + '.', line: l.held + ' of ' + l.judged + ' held up so far. ' + (n < d.bar ? 'Only ' + l.live_turns + ' such turns are stored. ' : '') + 'This calls ' + l.candidate + ' for real; live traffic is untouched.', label: 'Replay ' + plural(n, 'turn'), run: replay({ to: l.candidate, route: l.route, task: l.task, last: n }) }; };
+  const undoMove = { title: 'A change is in place.', line: 'Undo restores the route table as it was before your latest change.', label: 'Undo change', key: 'U', run: undo };
+  const toLessons = (title, line) => ({ title, line, label: 'Go to Lessons', run: go('lessons') });
+  if (ui.tab === 'routes') return d.ready[0] ? change(d.ready[0]) : S.can_undo ? undoMove : toLessons('No change is ready.', 'Lessons shows what to replay next.');
+  if (ui.tab === 'lessons') {
+    if (d.open[0]) return more(d.open[0]);
+    if (d.ready[0]) return { title: d.ready[0].task + ' is ready. Change the route.', line: d.ready[0].held + ' of ' + d.ready[0].judged + ' held up. Routes is where it changes.', label: 'Go to Routes', run: go('routes') };
+    if (d.advice[0]) return advised(d.advice[0], d);
+    return d.untested ? { title: 'Try a new combination.', line: 'Models shows which pairings have no evidence yet.', label: 'Go to Models', run: go('models') } : none('Nothing to replay.', 'More live turns will open new lessons.');
+  }
+  if (ui.tab === 'models') {
+    const r = ui.pick || d.untested;
+    if (!r) return none('The board is full.', 'Every kind of work you do has been compared on every model.');
+    const n = Math.min(d.bar, r.turns);
+    return { title: 'Replay ' + r.task + ' on ' + r.model + '.', line: r.task + ' is ' + r.turns + ' of your ' + S.totals.turns + ' turns. This calls ' + r.model + ' for real.', label: 'Replay ' + plural(n, 'turn'), run: replay({ to: r.model, task: r.task, last: n }) };
+  }
+  if (ui.tab === 'heat') {
+    if (S.heat.state === 'fire') return toLessons('Keep it going.', 'Your change is paying off on live turns. See what else is worth a replay.');
+    if (S.heat.pins.length) return S.heat.gap_pct == null ? none('Waiting for live turns.', 'Your change is in place. Its effect is called after ' + S.rules.live_turns_to_call + ' live turns.') : undoMove;
+    return d.ready[0] ? { title: 'Change the ' + d.ready[0].task + ' route.', line: 'The dashed needle is where it would take you.', label: 'Go to Routes', run: go('routes') } : toLessons('Find a change worth making.', 'Heat only moves when a route changes.');
+  }
+  if (d.advice[0]) return advised(d.advice[0], d);
+  if (d.unpriced[0]) return { title: 'Price ' + d.unpriced[0].name + ' to see real spend.', line: plural(S.totals.unpriced_turns, 'turn') + ' of ' + S.totals.turns + ' ran on a model with no price set.', label: 'Set a price', key: ',', run: editModel(d.unpriced[0].name) };
+  if (d.ready[0] || d.open[0]) return toLessons('A lesson is waiting.', 'Replays found something worth a look.');
+  return none('Nothing needs you.', 'hotroute is routing and recording.');
+}
+
+// ---------- search: what you type becomes something to do ----------
+const STOP = new Set(['to', 'on', 'the', 'all', 'of', 'for', 'my', 'a', 'an', 'with', 'through', 'in', 'and', 'show', 'me', 'find', 'list', 'open', 'go', 'turns', 'turn', 'work', 'at', 'as', 'is', 'it']);
+const VERBS = {
+  send: 'send', use: 'send', switch: 'send', move: 'send', put: 'send', point: 'send',
+  replay: 'replay', test: 'replay', try: 'replay', compare: 'replay', shadow: 'replay', rerun: 'replay',
+  connect: 'connect', link: 'connect', always: 'connect', disconnect: 'disconnect', unlink: 'disconnect',
+  pin: 'pin', stick: 'pin', hold: 'pin', keep: 'pin', stay: 'pin', session: 'm_session', warm: 'm_warm',
+  off: 'off', never: 'off', none: 'off', structure: 'off',
+  cache: 'cache', ttl: 'cache', lifetime: 'cache', judge: 'judge', ask: 'ask', jev: 'jev', typesafe: 'jev', classify: 'classify', classifier: 'classify',
+  capture: 'capture', metadata: 'c_meta', content: 'c_content',
+  price: 'price', pricing: 'price', new: 'new', add: 'new', create: 'new', route: 'routeword',
+  clear: 'clear', reset: 'clear', unfix: 'clear', follow: 'clear', default: 'clear', unset: 'clear',
+  easy: 'easy', efficient: 'easy', cheap: 'easy', hard: 'hard', capable: 'hard', difficult: 'hard',
+};
+const TASK_WORDS = { debug: 'debugging', bug: 'debugging', bugs: 'debugging', doc: 'docs', documentation: 'docs', coding: 'code_edit', edits: 'code_edit', reviews: 'review', testing: 'tests' };
+const TOOL_WORDS = { claude: 'claude', 'claude-code': 'claude', codex: 'codex', agy: 'agy', antigravity: 'agy' };
+const EXAMPLES = ['which model is slowest for tests?', 'code opus', 'docs on code to haiku', 'replay tests on haiku', 'failed', 'pin codex session', 'cache 1h'];
+// One edit apart, or two letters swapped: a typo.
+function near(a, b) {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  if (a.length === b.length) { const d = []; for (let n = 0; n < a.length; n++) if (a[n] !== b[n]) d.push(n); if (d.length === 2 && d[1] === d[0] + 1 && a[d[0]] === b[d[1]] && a[d[1]] === b[d[0]]) return true; }
+  let i = 0, j = 0, miss = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { i++; j++; continue; }
+    if (++miss > 1) return false;
+    if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; }
+  }
+  return miss + (a.length - i) + (b.length - j) <= 1;
+}
+// A name by its start or with one typo, when only one name fits.
+function pickName(word, names) {
+  const low = names.map((n) => n.toLowerCase());
+  const only = (test) => { const hits = low.map((n, i) => test(n) ? i : -1).filter((i) => i >= 0); return hits.length === 1 ? names[hits[0]] : null; };
+  return (word.length >= 3 && only((n) => n.startsWith(word))) || (word.length >= 4 && only((n) => near(n, word))) || null;
+}
+function parse(query) {
+  const words = query.toLowerCase().split(/[\s,>→]+/).filter(Boolean);
+  const p = { words, models: [], routes: [], tasks: [], tools: [], tags: new Set(), nums: [], secs: null, rest: [], free: [] };
+  p.has = (t) => p.tags.has(t);
+  const models = S.models.map((m) => m.name), routes = S.routes.map((r) => r.name), tasks = S.rules.task_types;
+  const add = (list, v) => { if (!list.includes(v)) list.push(v); };
+  for (const w of words) {
+    const dur = /^(\d+(?:\.\d+)?)(s|sec|secs|m|min|mins|h|hr|hrs|hour|hours)$/.exec(w);
+    if (dur) { p.secs = Math.round(+dur[1] * (dur[2][0] === 's' ? 1 : dur[2][0] === 'm' ? 60 : 3600)); continue; }
+    if (/^\$?\d+(\.\d+)?$/.test(w)) { p.nums.push(+w.replace('$', '')); continue; }
+    if (!STOP.has(w)) p.free.push(w);
+    let hit = false;
+    const m = models.find((n) => n.toLowerCase() === w), r = routes.find((n) => n.toLowerCase() === w), t = tasks.includes(w) ? w : TASK_WORDS[w];
+    if (m) { add(p.models, m); hit = true; }
+    if (r) { add(p.routes, r); hit = true; }
+    if (t) { add(p.tasks, t); hit = true; }
+    if (TOOL_WORDS[w] && S.connect.tools.includes(TOOL_WORDS[w])) { add(p.tools, TOOL_WORDS[w]); hit = true; }
+    if (VERBS[w]) { p.tags.add(VERBS[w]); hit = true; }
+    if (hit || STOP.has(w)) continue;
+    const verb = w.length >= 5 ? pickName(w, Object.keys(VERBS).filter((v) => v.length >= 5)) : null;
+    if (verb) { p.tags.add(VERBS[verb]); continue; }
+    const gm = pickName(w, models), gr = pickName(w, routes), gt = pickName(w, tasks);
+    if (gm) add(p.models, gm);
+    if (gr) add(p.routes, gr);
+    if (gt && !gm && !gr) add(p.tasks, gt);
+    if (!gm && !gr && !gt) p.rest.push(w);
+  }
+  if (p.secs == null && p.has('cache') && p.nums.length) p.secs = Math.round(p.nums[0]);
+  return p;
+}
+const span = (s) => s % 3600 === 0 ? plural(s / 3600, 'hour') : s % 60 === 0 ? s / 60 + ' min' : s + ' s';
+const routeOp = (r, patch) => Object.assign(r.engine === 'alias' ? { op: 'set_route', name: r.name, engine: 'alias', model: r.model } : { op: 'set_route', name: r.name, engine: r.engine, efficient: r.efficient || [], capable: r.capable || [] }, patch);
+const cfg = (steps, text) => () => { ui.query = ''; return sendConfig(steps, text); };
+
+// Things the words ask for outright. These go first.
+function intents(p, d) {
+  const out = [], M = p.models[0];
+  const push = (ic, t, hint, run, confirm) => out.push({ ic, t, hint, run, confirm, boost: 100 - out.length });
+  const same = (t) => out.push({ ic: '✓', t, hint: 'nothing to change', run: null, boost: 90 - out.length });
+  const route = (name) => S.routes.find((r) => r.name === name);
+  const fixed = (r, task) => (r.branches.find((b) => b.task === task && b.pinned) || {}).model || null;
+  const sending = M && !p.has('replay') && !p.has('judge') && !p.has('ask') && !p.has('price') && !p.has('new') && !p.has('pin');
+
+  if (sending && p.tasks.length) {
+    for (const T of p.tasks) {
+      const seen = S.routes.filter((r) => r.branches.some((b) => b.task === T)).map((r) => r.name);
+      for (const R of (p.routes.length ? p.routes : seen.length ? seen : S.routes.map((r) => r.name)).slice(0, 3)) {
+        const now = fixed(route(R), T);
+        if (now === M) same(T + ' on ' + R + ' already goes to ' + M);
+        else push('→', 'Send ' + T + ' on ' + R + ' to ' + M, now ? 'now ' + now : 'now follows the route', cfg([{ op: 'set_branch', route: R, task: T, model: M }], T + ' on ' + R + ' now goes to ' + M + '.'));
+      }
+    }
+  } else if (sending) {
+    const only = !p.routes.length;
+    for (const R of (only ? S.routes.map((r) => r.name) : p.routes).slice(0, only ? 3 : 4)) {
+      const r = route(R);
+      if (r.engine === 'alias') {
+        if (r.model === M) { if (!only) same(R + ' already goes to ' + M); }
+        else push('→', 'Send all of ' + R + ' to ' + M, 'now ' + r.model, cfg([routeOp(r, { model: M })], R + ' now goes to ' + M + '.'));
+      } else for (const side of p.has('hard') ? ['hard'] : p.has('easy') ? ['easy'] : ['easy', 'hard']) {
+        const key = side === 'easy' ? 'efficient' : 'capable', now = (r[key] || [])[0];
+        if (now === M) same(side + ' turns on ' + R + ' already go to ' + M);
+        else push('→', 'Send ' + side + ' turns on ' + R + ' to ' + M, 'now ' + (now || 'unset'), cfg([routeOp(r, { [key]: [M] })], side + ' turns on ' + R + ' now go to ' + M + '.'));
+      }
+    }
+  }
+
+  if (p.has('replay') || (sending && !p.routes.length && !p.tasks.length)) {
+    const T = p.tasks[0] || null, R = p.routes[0] || null;
+    for (const m of (p.models.length ? p.models : S.models.map((x) => x.name)).slice(0, 4)) {
+      const pool = S.recent.filter((r) => (!T || r.task === T) && (!R || r.route === R)).length;
+      const n = Math.max(1, Math.min(p.nums[0] || Math.min(d.bar, pool), 50)), what = (T || 'recent') + (R ? ' ' + R : '');
+      if (!(S.models.find((x) => x.name === m) || {}).callable) { if (p.models.length) same('Cannot replay on ' + m + ': hotroute has no key for it'); }
+      else if (!pool) same('No stored ' + what + ' turns to replay');
+      else push('↻', 'Replay ' + n + ' ' + what + ' ' + (n === 1 ? 'turn' : 'turns') + ' on ' + m, 'calls ' + m + ' for real', replay({ to: m, route: R, task: T, last: n }), 'this calls ' + m + ' for real, ' + plural(n, 'time') + '. Live traffic is untouched.');
+      out[out.length - 1].id = 'replay ' + T + ' ' + m;
+    }
+  }
+
+  if (p.has('clear') && !M) for (const r of S.routes) if (!p.routes.length || p.routes.includes(r.name)) for (const b of r.branches) if (b.pinned && (!p.tasks.length || p.tasks.includes(b.task)))
+    push('↺', 'Let ' + b.task + ' on ' + r.name + ' follow the route again', 'now fixed to ' + b.model, cfg([{ op: 'set_branch', route: r.name, task: b.task, model: null }], b.task + ' on ' + r.name + ' follows the route again.'));
+
+  if (p.has('pin')) {
+    const modes = p.has('m_session') ? ['session'] : p.has('m_warm') ? ['warm'] : p.has('off') ? ['off'] : ['session', 'warm', 'off'];
+    const say = { session: 'for the whole session', warm: 'while its cache is warm', off: 'for one turn only: decide every turn' };
+    for (const r of S.routes) if (!p.routes.length || p.routes.includes(r.name)) for (const mode of modes) {
+      if ((r.pin || 'warm') === mode) { if (modes.length === 1 && p.routes.length) same(r.name + ' already stays on its model ' + say[mode]); }
+      else if (out.length < 6) push('⚲', 'Keep ' + r.name + ' on its model ' + say[mode], 'now ' + (r.pin || 'warm'), cfg([routeOp(r, { pin: mode })], 'A session on ' + r.name + ' now stays on its model ' + say[mode] + '.'));
+    }
+  }
+
+  if (p.has('cache')) for (const s of p.secs ? [p.secs] : [300, 3600]) {
+    if (s === S.config.cache_ttl_seconds) { if (p.secs) same('Cache lifetime is already ' + span(s)); }
+    else if (s > 0) push('◷', 'Set cache lifetime to ' + span(s), 'now ' + span(S.config.cache_ttl_seconds), cfg([{ op: 'set_cache', ttl_seconds: s }], 'A cache is now taken to stay warm for ' + span(s) + '.'));
+  }
+
+  // Typesafe's Jev: a judge and a namer of kinds of work. Both send conversation text to Typesafe.
+  if (p.has('jev')) {
+    const j = S.config.jev, ready = j && j.key_present, off = p.has('off');
+    if (!ready) same(j ? 'Jev needs ' + j.key_env + ' set where hotroute runs' : 'Jev needs a [jev] section in the config and TYPESAFE_API_KEY set');
+    else {
+      if (!p.has('classify') && j.judge === off) push('⚖', off ? 'Stop judging replays with Jev' : 'Judge replay answers with Jev', off ? 'now Jev' : 'sends both answers to Typesafe', cfg([{ op: 'set_jev', judge: !off }], off ? 'Jev no longer judges replays.' : 'Jev now judges replay answers.'));
+      if (!p.has('judge') && j.classify === off) push('◈', off ? 'Stop naming kinds of work with Jev' : 'Name each turn\'s kind of work with Jev', off ? 'now Jev' : 'sends your latest message to Typesafe', cfg([{ op: 'set_jev', classify: !off }], off ? 'The built-in rules name kinds of work again.' : 'Jev now names each turn\'s kind of work.'));
+    }
+  }
+
+  if (p.has('judge') && !p.has('jev')) {
+    if (M && S.config.judge !== M) push('⚖', 'Judge replay answers with ' + M, 'now ' + (S.config.judge || 'structure only'), cfg([{ op: 'set_judge', model: M }], M + ' now judges replay answers.'));
+    if (!M && S.config.judge) push('⚖', 'Judge replay answers by structure only', 'now ' + S.config.judge, cfg([{ op: 'set_judge', model: null }], 'Replays are now compared by structure only.'));
+  }
+
+  if (p.has('ask') && M && p.words.length <= 3 && S.config.ask_model !== M) push('✦', 'Answer questions with ' + M, 'now ' + (S.config.ask_model || 'no model'), cfg([{ op: 'set_ask', model: M }], M + ' now answers questions.'));
+
+  if (p.has('capture')) for (const [tag, mode, words] of [['c_meta', 'metadata', 'sizes and timing only'], ['c_content', 'content', 'requests and answers']])
+    if ((p.has(tag) || (!p.has('c_meta') && !p.has('c_content'))) && S.config.capture !== mode) push('◉', 'Store ' + words, 'now ' + S.config.capture, cfg([{ op: 'set_capture', mode }], 'hotroute now stores ' + words + '.'));
+
+  if (p.has('connect') || p.has('disconnect')) for (const t of p.tools.length ? p.tools : S.connect.tools) {
+    const on = S.connect.connected[t], name = TOOL_NAMES[t], want = p.has('connect');
+    if (on === want) { if (p.tools.length) same(name + (on ? ' already always goes through hotroute' : ' is already on its own settings')); }
+    else push(want ? '⇄' : '⇤', want ? 'Send all ' + name + ' work through hotroute' : 'Put ' + name + ' back on its own settings', 'edits its settings file',
+      () => post('/api/connect', { tool: t, on: want }, () => { ui.query = ''; return want ? name + ' now always goes through hotroute. Sessions already open keep their old settings.' : name + ' is back on its own settings.'; }),
+      want ? 'this edits ' + name + '\'s own settings. Every session then asks for route ' + S.connect.routes[t] + ', and fails while hotroute is stopped.' : 'this edits ' + name + '\'s own settings.');
+  }
+
+  if (p.has('price') && M && p.nums.length >= 2) {
+    const m = S.models.find((x) => x.name === M);
+    push('$', 'Price ' + M + ' at $' + p.nums[0] + ' in, $' + p.nums[1] + ' out', 'per million tokens', cfg([{ op: 'set_model', name: M, provider: m.provider, model: m.provider_model || null, api_key_env: m.api_key_env || null, base_url: m.base_url || null, formats: m.formats || [], input_price: p.nums[0], output_price: p.nums[1] }], 'Priced ' + M + '.'));
+  }
+
+  if (p.has('new') && p.has('routeword') && M && p.rest[0] && /^[a-z0-9_-]+$/.test(p.rest[0]) && !route(p.rest[0]))
+    push('+', 'Add route ' + p.rest[0] + ', always ' + M, 'a tool asks for it by name', cfg([{ op: 'set_route', name: p.rest[0], engine: 'alias', model: M }], 'Added route ' + p.rest[0] + '.'));
+  return out;
+}
+
+// How well the words fit a line of text; 0 when a word fits nothing.
+function fit(words, text) {
+  const toks = text.toLowerCase().split(/[^a-z0-9_.$%]+/).filter(Boolean);
+  let total = 0;
+  for (const w of words) {
+    let best = 0;
+    for (const t of toks) {
+      const s = t === w ? 3 : t.startsWith(w) ? 2 : w.length >= 3 && t.includes(w) ? 1 : w.length >= 5 && t.length >= 5 && near(t, w) ? 0.5 : 0;
+      if (s > best) best = s;
+    }
+    if (!best) return 0;
+    total += best;
+  }
+  return total / words.length;
+}
+const statusWord = (r) => r.status === 'ok' ? 'ok' : r.status === 'pending' ? 'no answer' : 'failed';
+const turnText = (r) => [r.id, r.harness, pretty(r.harness), r.route, r.task, r.model, r.status === 'ok' ? 'ok answered' : r.status === 'pending' ? 'pending waiting' : 'failed fail error errors broken', r.reason, r.held ? 'held' : ''].join(' ');
+const turnAgo = (r) => ago(Math.max(0, (Date.parse(S.now) - Date.parse(r.ts)) / 1000));
+const openTurn = (id) => () => {
+  set({ detail: { kind: 'turn', id, text: null }, query: '', sel: 0, settings: false, edit: null });
+  fetch('/api/turn?id=' + encodeURIComponent(id), { cache: 'no-store' }).then((r) => r.json()).then((o) => { if (ui.detail && ui.detail.id === id) set({ detail: { kind: 'turn', id, text: o.text || o.error || 'Nothing is stored for this turn.' } }); }, () => {});
+};
+const openSession = (id) => () => set({ detail: { kind: 'session', id }, query: '', sel: 0, settings: false, edit: null });
+// A question in plain words goes to a model with the page's numbers, never request content.
+const ASKED = /^(why|what|whats|how|which|when|where|who|is|are|should|did|does|do|can|could|will|would|tell|explain|summar)/;
+const ask = (q) => () => {
+  const id = 'ask' + Date.now(), model = S.config.ask_model;
+  set({ detail: { kind: 'ask', id, q, answer: null, commands: [], model }, query: '', sel: 0, settings: false, edit: null });
+  const done = (patch) => { if (ui.detail && ui.detail.id === id) set({ detail: Object.assign({}, ui.detail, patch) }); };
+  fetch('/api/ask', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ question: q }) })
+    .then(async (r) => { const o = await r.json(); done(r.ok ? { answer: o.answer, commands: o.commands || [] } : { answer: 'That did not work: ' + (o.error || r.statusText), failed: true }); })
+    .catch((e) => done({ answer: 'That did not work: ' + (e.message || e), failed: true }));
+};
+const openList = (title, ids) => () => set({ detail: { kind: 'list', title, ids }, query: '', sel: 0, settings: false, edit: null });
+
+// A piece of advice as a move: done at once when it is a plain change, shown in search when it spends money or needs a look.
+function advised(a, d) {
+  const hit = intents(parse(a.command), d).find((r) => r.run && !r.confirm);
+  const show = () => { set({ query: a.command, sel: 0, armed: null }); const q = document.getElementById('q'); if (q) q.focus(); };
+  return { title: a.title, line: a.line, label: hit ? 'Do it' : 'Show me', run: hit ? hit.run : show };
+}
+function commands(d) {
+  const raw = ui.query.trim().toLowerCase();
+  if (raw === '?' || raw === 'help') return EXAMPLES.map((e) => ({ ic: '›', t: e, hint: 'try it', run: () => { set({ query: e, sel: 0 }); const q = document.getElementById('q'); if (q) q.focus(); } }));
+  const p = parse(ui.query), first = intents(p, d), words = p.free;
+  const out = [];
+  const add = (w, c) => out.push(Object.assign(c, { w }));
+  for (const l of d.lessons) {
+    if (l.standing !== 'in_use') add(2, { ic: '→', t: 'Send ' + l.task + ' on ' + l.route + ' to ' + l.candidate, hint: l.held + ' of ' + l.judged + ' held up', k: 'change route apply lesson ' + l.change, run: applyChange(l) });
+    add(2, { ic: '↻', t: 'Replay ' + l.task + ' on ' + l.candidate, hint: plural(need(l, d), 'turn'), k: 'test lesson ' + l.change, id: 'replay ' + l.task + ' ' + l.candidate, run: replay({ to: l.candidate, route: l.route, task: l.task, last: need(l, d) }), confirm: 'this calls ' + l.candidate + ' for real.' });
+  }
+  if (S.can_undo) add(2, { ic: '↩', t: 'Undo the latest change', hint: 'U', k: 'revert back route', run: undo });
+  for (const a of d.advice) add(1.8, { ic: '✧', t: a.title, hint: 'advice', k: 'recommend recommendation advice advise next suggest suggestion improve better tip ' + a.command, run: advised(a, d).run });
+  // Answers: the number itself, and the place that explains it.
+  const failed = S.recent.filter((r) => r.status !== 'ok' && r.status !== 'pending');
+  if (S.totals.turns) {
+    add(1.5, { ic: '$', t: 'Spend so far: ' + usd(S.totals.spend), hint: S.totals.unpriced_turns ? S.totals.unpriced_turns + ' turns have no price' : plural(S.totals.turns, 'turn'), k: 'cost money price total expensive', run: go('sessions') });
+    add(1.5, { ic: '◷', t: pct(S.session_totals.cache_rate) + (S.session_totals.cache_rate == null ? ' ' : '% ') + 'of input read from cache', hint: 'Sessions', k: 'cached cold warm', run: go('sessions') });
+    if (failed.length) add(1.5, { ic: '!', t: plural(failed.length, 'turn') + ' failed', hint: 'latest ' + turnAgo(failed[failed.length - 1]), k: 'fail error errors broken', run: openList('Failed turns', failed.map((r) => r.id)) });
+  }
+  const hits = S.recent.filter((r) => words.length && fit(words, turnText(r))).reverse();
+  if (hits.length > 3 && !(hits.length === failed.length && hits.every((r) => r.status !== 'ok'))) add(1.2, { ic: '≡', t: 'All ' + hits.length + ' turns that match', hint: 'newest first', k: ui.query, run: openList('Turns matching “' + ui.query.trim() + '”', hits.map((r) => r.id)) });
+  for (const r of hits.slice(0, 3)) add(1, { ic: '·', t: pretty(r.harness) + ' → ' + r.model + ' · ' + r.task + ' · ' + statusWord(r), hint: r.id.slice(0, 12) + ' · ' + turnAgo(r), k: turnText(r), run: openTurn(r.id) });
+  for (const s of S.sessions.slice().reverse()) add(1, { ic: '▤', t: 'Session ' + s.session_id.slice(0, 8) + ' · ' + pretty(s.harness) + ' → ' + s.models.join(', '), hint: plural(s.turns, 'turn') + ' · ' + ago(s.seconds_ago), k: [s.session_id, s.harness, s.routes.join(' '), s.outcome === 'error' ? 'failed error' : s.outcome, s.switches ? 'switched' : '', s.held ? 'held' : ''].join(' '), run: openSession(s.session_id), cap: 'session' });
+  for (const m of S.models) add(0.8, { ic: '✎', t: 'Edit model ' + m.name, hint: m.provider, k: 'config price key provider', run: editModel(m.name) });
+  for (const r of S.routes) add(0.8, { ic: '✎', t: 'Edit route ' + r.name, hint: r.engine === 'alias' ? 'always ' + r.model : 'by difficulty', k: 'config change', run: editRoute(r.name) });
+  add(0.8, { ic: '+', t: 'Add a model', hint: 'provider, key variable, price', k: 'new create config', run: editModel('') });
+  add(0.8, { ic: '+', t: 'Add a route', hint: 'what a tool asks for', k: 'new create config', run: editRoute('') });
+  for (const t of S.connect.tools) add(0.8, { ic: '⧉', t: 'Copy the command to start ' + TOOL_NAMES[t], hint: 'run ' + t, k: 'launch run harness ' + t, run: () => { ui.query = ''; copy(runCommand(t), 'The ' + TOOL_NAMES[t] + ' command'); } });
+  add(0.6, { ic: ',', t: 'Open settings', hint: 'connect, models, routes, testing', k: 'models harness price judge connect config', run: () => set({ settings: true, edit: null, detail: null, query: '' }) });
+  TABS.forEach((t, i) => add(0.6, { ic: String(i + 1), t: 'Go to ' + NAMES[t], hint: 'view', k: t, run: go(t) }));
+  add(0.6, { ic: '▴', t: (ui.top ? 'Hide' : 'Show') + ' the panel above', hint: '[', k: 'collapse expand top view', run: () => panels({ top: !ui.top, query: '' }) });
+  add(0.6, { ic: '▾', t: (ui.bottom ? 'Hide' : 'Show') + ' the next move below', hint: ']', k: 'collapse expand bottom panel', run: () => panels({ bottom: !ui.bottom, query: '' }) });
+  add(0.6, { ic: '▭', t: 'Just the search bar', hint: '\\', k: 'collapse hide minimal compact small both panels', run: () => panels({ top: false, bottom: false, query: '' }) });
+  add(0.6, { ic: '◐', t: 'Switch light and dark', hint: 'T', k: 'theme mode', run: toggleTheme });
+  add(0.6, { ic: '?', t: 'What can I type here?', hint: 'examples', k: 'help examples commands', run: () => set({ query: '?', sel: 0 }) });
+  let sessions = 0;
+  const ranked = !words.length ? [] : out.map((c, i) => ({ c, i, s: fit(words, c.t + ' ' + (c.k || '')) * c.w })).filter((x) => x.s > 0)
+    .sort((a, b) => b.s - a.s || a.i - b.i).map((x) => x.c).filter((c) => c.cap !== 'session' || ++sessions <= 2);
+  const taken = new Set(first.map((c) => c.t).concat(first.map((c) => c.id).filter(Boolean)));
+  const found = first.concat(ranked.filter((c) => !taken.has(c.t) && !taken.has(c.id)));
+  const q = ui.query.trim(), model = S.config.ask_model;
+  const asking = { ic: '✦', t: 'Ask: ' + q, hint: model ? 'calls ' + model : 'needs a model with a key set', run: model ? ask(q) : null };
+  // A question goes first; anything else of a few words can still be asked, last.
+  if (p.words.length >= 3 && (/\?$/.test(q) || ASKED.test(raw))) return [asking].concat(found).slice(0, 7);
+  return p.words.length >= 2 || !found.length ? found.slice(0, 6).concat([asking]) : found.slice(0, 7);
+}
+function runResult(r) {
+  if (!r || !r.run || ui.busy) return;
+  if (r.confirm && ui.armed !== r.t) return set({ armed: r.t });
+  ui.armed = null; r.run();
+}
+
+// ---------- a turn, a session, or a list of turns, opened from search ----------
+function turnRow(r) {
+  return '<button class="srow click" ' + act(openTurn(r.id)) + '><span class="pip ' + (r.status === 'ok' ? 'x' : r.status === 'pending' ? 'a' : 'r') + '" style="margin:0"></span><span class="mono sm dim">' + esc(r.id.slice(0, 12)) + '</span><span class="mono sm nw">' + esc(pretty(r.harness)) + ' → ' + esc(r.model) + '</span><span class="sm mu">' + esc(r.task) + (r.held ? ' · held' : '') + '</span><span class="sp"></span><span class="xs mu nw">' + esc(statusWord(r)) + (r.ms != null ? ' · ' + esc(ms(r.ms)) : '') + ' · ' + esc(turnAgo(r)) + '</span><span class="val">' + esc(r.status === 'ok' ? usd(r.cost) : '—') + '</span></button>';
+}
+function detailHead() {
+  const x = ui.detail;
+  if (x.kind === 'list') return x.title + '.';
+  if (x.kind === 'ask') return x.q;
+  if (x.kind === 'session') { const s = S.sessions.find((r) => r.session_id === x.id); return s ? pretty(s.harness) + ', ' + plural(s.turns, 'turn') + ', ' + (s.outcome === 'ok' ? 'ended ok.' : s.outcome === 'error' ? 'ended on a failed turn.' : 'still open.') : 'That session is no longer listed.'; }
+  const r = S.recent.find((t) => t.id === x.id);
+  return r ? pretty(r.harness) + ' asked for ' + r.route + ' and got ' + r.model + '.' : 'Turn ' + x.id.slice(0, 12) + '.';
+}
+function viewDetail() {
+  const x = ui.detail, back = '<button class="lnk" ' + act(() => set({ detail: null })) + '>← Back <span class="kbd">esc</span></button>';
+  const list = (rows) => rows.length ? rows.slice(0, 9).map(turnRow).join('') + (rows.length > 9 ? '<div class="xs dim">' + (rows.length - 9) + ' older ones not shown.</div>' : '') : '<div class="sm mu">None of these turns is among the latest ' + S.recent.length + '.</div>';
+  if (x.kind === 'ask') {
+    const d = derive();
+    const offers = x.commands.map((c) => { const hit = intents(parse(c), d).find((r) => r.run); return '<button class="res" title="Puts it in the search bar; Enter does it." ' + act(() => { set({ query: c, sel: 0 }); const q = document.getElementById('q'); if (q) q.focus(); }) + '><span style="width:24px;text-align:center;color:var(--hot)">' + esc(hit ? hit.ic : '›') + '</span><span class="sp">' + esc(hit ? hit.t : c) + '</span><span class="sm mu">' + esc(hit ? hit.hint : 'search') + '</span></button>'; }).join('');
+    return '<div class="stack" style="gap:10px"><div style="font-size:15px;line-height:1.5;white-space:pre-wrap' + (x.answer == null ? ';color:var(--mu)' : x.failed ? ';color:var(--amb)' : '') + '">' + esc(x.answer == null ? 'Asking ' + x.model + '…' : x.answer) + '</div>' + (offers ? '<div>' + offers + '</div>' : '') + '<div class="row">' + back + '<span class="sp"></span><span class="xs dim">' + esc(x.model) + ' answered from your counts, timings and costs. It was not shown any request or answer.</span></div></div>';
+  }
+  if (x.kind === 'list') return '<div class="stack" style="gap:8px"><div>' + list(x.ids.map((id) => S.recent.find((r) => r.id === id)).filter(Boolean)) + '</div><div class="row">' + back + '</div></div>';
+  if (x.kind === 'session') {
+    const s = S.sessions.find((r) => r.session_id === x.id), rows = S.recent.filter((r) => r.session === x.id).reverse();
+    const cold = s ? s.cold.switch + s.cold.idle + s.cold.prefix + s.cold.other : 0;
+    const bits = s ? [s.ok ? usd(s.cost) + (s.unpriced ? ' +' : '') : 'no answer', s.cache_rate != null && s.ok ? pct(s.cache_rate) + '% read from cache' : null, plural(s.switches, 'model change'), s.held ? s.held + ' held' : null, cold ? plural(cold, 'cold turn') : null, s.peak_context_tokens ? 'peak ' + kTokens(s.peak_context_tokens) + ' tokens' : null].filter(Boolean).join(' · ') : '';
+    return '<div class="stack" style="gap:8px"><div class="sm mu">' + esc(bits) + '</div><div>' + list(rows) + '</div><div class="row">' + back + '<span class="sp"></span><span class="mono xs dim">' + esc(x.id) + '</span></div></div>';
+  }
+  const r = S.recent.find((t) => t.id === x.id);
+  const others = r ? S.models.filter((m) => m.name !== r.model && m.callable).slice(0, 3).map((m) => '<button class="sbtn" title="Calls ' + esc(m.name) + ' for real. Live traffic is untouched." ' + (ui.busy ? 'disabled' : act(replay({ to: m.name, turn: x.id, last: 1 }))) + '>Replay on ' + esc(m.name) + '</button>').join('') : '';
+  return '<div class="stack" style="gap:10px"><pre class="trace">' + esc(x.text == null ? 'Loading…' : x.text) + '</pre><div class="row" style="gap:8px">' + back + (r && r.session ? '<button class="lnk" ' + act(openSession(r.session)) + '>Its session</button>' : '') + '<span class="sp"></span>' + (others ? '<span class="xs dim">calls the model for real</span>' + others : '') + '</div></div>';
+}
+function toggleTheme() {
+  const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = next;
+  try { localStorage.setItem('hotroute-theme', next); } catch (e) { /* storage is off */ }
+  set({ query: '' });
+}
+
+// ---------- render ----------
+function render() {
+  const app = document.getElementById('app');
+  const focused = document.activeElement && document.activeElement.id === 'q';
+  const caret = focused ? document.activeElement.selectionStart : null;
+  // What is typed in a form survives a redraw.
+  const typed = {}; let at = null;
+  if (ui.edit) { app.querySelectorAll('.form .in[id]').forEach((el) => { typed[el.id] = el.value; }); if (document.activeElement && document.activeElement.id !== 'q') at = document.activeElement.id; }
+  setTimeout(() => { if (!ui.edit) return; for (const id in typed) { const el = document.getElementById(id); if (el && !el.readOnly) el.value = typed[id]; } const el = at ? document.getElementById(at) : (document.activeElement === document.body ? document.querySelector('.form .in:not([readonly])') : null); if (el) el.focus(); }, 0);
+  acts = {};
+  if (!S) { app.innerHTML = '<div class="col"><div class="sp"></div><div class="panel"><p class="h">' + (loadError ? 'hotroute is not answering.' : 'Loading…') + '</p><span class="sm mu">' + esc(loadError) + '</span></div><div class="sp"></div></div>'; return; }
+  const d = derive(), mv = nextMove(d), searching = ui.query.trim() !== '', found = searching ? commands(d) : [];
+  const showTop = ui.top || ui.settings || !!ui.detail;
+  ui.sel = Math.min(ui.sel, Math.max(0, found.length - 1));
+  const branches = S.routes.reduce((n, r) => n + Math.max(1, r.branches.length), 0);
+  const heads = {
+    live: plural(S.totals.turns, 'turn') + '. ' + (S.in_flight.length ? S.in_flight.length + ' in flight.' : 'Nothing in flight.'),
+    routes: plural(branches, 'branch', 'branches') + '. ' + (d.ready.length ? 'One is ready to change.' : S.heat.pins.length ? plural(S.heat.pins.length, 'change') + ' in place.' : 'None ready to change.'),
+    lessons: d.lessons.length ? plural(d.open.length, 'lesson') + ' to replay.' + (d.ready.length ? ' ' + plural(d.ready.length, 'change') + ' ready.' : '') : 'No lessons yet.',
+    sessions: S.session_totals.sessions ? plural(S.session_totals.sessions, 'session') + '. ' + (S.session_totals.cold.switch ? plural(S.session_totals.cold.switch, 'turn') + ' went cold on a model change.' : 'No cache lost to a model change.') : 'No sessions yet.',
+    models: 'A board to fill in.' + (d.untested ? ' One combination worth a replay.' : ''),
+    settings: ui.edit ? (ui.edit.isNew ? 'Add a ' + ui.edit.kind + '.' : 'Edit ' + ui.edit.kind + ' ' + ui.edit.name + '.') : 'Connect tools. Edit models, routes and testing.',
+  };
+  const heatWord = { fire: 'On fire', ice: 'Held back', steady: 'Steady' }[S.heat.state];
+  const heatStyle = S.heat.state === 'fire' ? 'color:var(--hot2);text-shadow:var(--glowsh)' : S.heat.state === 'ice' ? 'color:var(--ice)' : '';
+  const tab = ui.settings ? 'settings' : ui.detail ? 'detail' : ui.tab;
+  if (ui.detail) heads.detail = detailHead();
+  const body = { live: viewLive, routes: viewRoutes, lessons: viewLessons, models: viewModels, heat: viewHeat, sessions: viewSessions, settings: viewSettings, detail: viewDetail }[tab](d);
+  const eyebrow = ui.settings ? 'Settings' : ui.detail ? (ui.detail.kind === 'ask' ? 'Ask' : ui.detail.kind === 'list' ? 'Turns' : ui.detail.kind === 'session' ? 'Session ' + ui.detail.id.slice(0, 8) : 'Turn ' + ui.detail.id.slice(0, 12)) : '0' + (TABS.indexOf(ui.tab) + 1) + ' / ' + NAMES[ui.tab];
+  const head = tab === 'heat' ? '<p class="h"><span class="neon" style="' + heatStyle + '">' + heatWord + '</span></p>' : '<p class="h">' + esc(heads[tab]) + '</p>';
+  const panel = !showTop ? '' : searching
+    ? '<button class="panel" style="flex-direction:row;align-items:center;padding:12px 22px" ' + act(() => set({ query: '' })) + '><span class="eb hot">' + esc(eyebrow) + '</span><span class="sm mu sp">' + esc(tab === 'heat' ? heatWord : heads[tab]) + '</span><span class="kbd">esc</span></button>'
+    : '<section class="panel" aria-live="polite"><div class="row"><span class="eb hot">' + esc(eyebrow) + '</span><span class="sp"></span><span class="badge">' + esc(S.totals.turns ? plural(S.totals.turns, 'turn') + ' recorded' : 'no turns yet') + '</span></div>' + head + body + '</section>';
+  const tabs = TABS.map((t, i) => '<button class="tab' + (!ui.settings && ui.tab === t ? ' on' : '') + '" ' + act(go(t)) + ' aria-current="' + (ui.tab === t) + '"><sup>' + (i + 1) + '</sup>' + NAMES[t] + '</button>').join('');
+  const bar = '<div class="bar"><div class="q">' + (shell ? '<span data-drag title="Drag to move" style="cursor:grab;display:flex;padding:8px 4px;margin:-8px -4px">' + FLAME(26) + '</span>' : FLAME(26)) + '<label for="q" class="vh">Search hotroute, replay turns, or change a route</label><input id="q" autocomplete="off" spellcheck="false" placeholder="Say what you want: code opus · replay tests on haiku · or ask a question" value="' + esc(ui.query) + '"><span class="kbd">/</span><span style="width:1px;height:22px;background:var(--line2)"></span><span class="neon" style="font-size:19px;' + heatStyle + '">' + heatWord + '</span><button class="gear" aria-label="Settings" title="Settings" ' + act(() => set({ settings: !ui.settings, edit: null, detail: null, query: '' })) + '>' + SLIDERS + '</button></div><div class="t">' + tabs + '<span class="sp" data-drag style="align-self:stretch"></span><span class="mono xs dim nw" data-drag>1–6 views · , settings</span><button class="fold' + (showTop ? ' on' : '') + '" title="' + (ui.top ? 'Hide' : 'Show') + ' the panel above  [" aria-label="' + (ui.top ? 'Hide' : 'Show') + ' the panel above" aria-pressed="' + ui.top + '" ' + act(() => panels({ top: !showTop, settings: false, edit: null, detail: null })) + '>' + FOLD_UP + '<span class="kbd">[</span></button><button class="fold' + (ui.bottom ? ' on' : '') + '" title="' + (ui.bottom ? 'Hide' : 'Show') + ' the next move below  ]" aria-label="' + (ui.bottom ? 'Hide' : 'Show') + ' the next move below" aria-pressed="' + ui.bottom + '" ' + act(() => panels({ bottom: !ui.bottom })) + '>' + FOLD_DOWN + '<span class="kbd">]</span></button></div></div>';
+  const armed = found.find((r) => r.confirm && ui.armed === r.t);
+  const below = searching
+    ? '<div class="move" style="gap:4px;padding:12px"><div class="eb row" style="padding:2px 12px 6px">' + (armed ? '<span class="hot">Press ↵ again: ' + esc(armed.confirm) + '</span>' : plural(found.length, 'result')) + '<span class="sp"></span><span>↑↓ pick · ↵ do it · esc clear</span></div>' + found.map((r, i) => '<button class="res' + (i === ui.sel ? ' on' : '') + (r.run ? '' : ' idle') + '" ' + act(() => { ui.sel = i; runResult(r); }) + '><span style="width:24px;text-align:center;color:var(--hot)">' + esc(r.ic) + '</span><span class="sp" style="font-size:15px">' + esc(r.t) + '</span><span class="sm mu">' + esc(armed === r ? 'press ↵ again' : r.hint) + '</span>' + (i === ui.sel && r.run ? '<span class="kbd">↵</span>' : '') + '</button>').join('') + (found.length ? '' : '<div class="sm mu" style="padding:10px 12px">Nothing fits. Name a route, a model or a kind of work, such as “code opus” or “replay tests on haiku”. Type ? for more.</div>') + '</div>'
+    : !ui.bottom ? ''
+    : '<div class="move"><div class="eb row" style="gap:8px">Your next move<span class="sp"></span><span>learn → replay → change</span></div><div class="row" style="gap:14px"><div class="sp"><div style="font-size:15px;font-weight:600">' + esc(mv.title) + '</div><div class="sm mu">' + esc(mv.line) + '</div></div>' + (mv.run ? '<button class="btn" ' + (ui.busy ? 'disabled' : act(mv.run)) + '>' + esc(mv.label) + ' <span class="kbd">' + esc(mv.key || '↵') + '</span></button>' : '') + '</div></div>';
+  const live = S.harnesses.filter((h) => h.seconds_ago <= ACTIVE);
+  const who = live.length ? live.map((h) => pretty(h.name)).join(' + ') : S.totals.turns ? 'no live traffic · last turn ' + ago(S.totals.seconds_since_last) : 'no harness yet';
+  app.innerHTML = '<div class="col"><div class="row top" style="height:20px;gap:10px"><span class="eb">Local &nbsp;/&nbsp; ' + esc(who) + '</span><span class="sp"></span><span class="neon" style="font-size:19px"><span class="glow">hot</span>route</span></div><div class="sp grow" data-drag></div>'
+    + (S.config.error ? '<div class="move"><span class="sm amb">The config file has an error, so the last good route table is still in force: ' + esc(S.config.error) + '</span></div>' : '')
+    + panel + bar + below
+    + '<div class="foot"><span>Route table ' + esc(S.config.route_table) + ' · capture ' + esc(S.config.capture) + (loadError ? ' · not answering: ' + esc(loadError) : '') + '</span><span class="sp"></span><span>hotroute ' + esc(S.version) + '</span></div>'
+    + (ui.toast ? '<div class="toast" role="status">' + esc(ui.toast) + '</div>' : '') + '</div>';
+  render.move = mv; render.found = found;
+  fitWindow();
+  if (focused) { const q = document.getElementById('q'); q.focus(); q.setSelectionRange(caret, caret); }
+}
+
+// The floating window is only as tall as what is shown, and the search bar
+// stays where it is on screen while the panels around it open and close.
+let fitting = Promise.resolve();
+function fitWindow() {
+  const T = window.__TAURI__, dpi = T && (T.dpi || T.window);
+  const col = document.querySelector('.col'), bar = document.querySelector('.bar');
+  if (!shell || !dpi || !dpi.PhysicalSize || !col || !bar) return;
+  const pad = getComputedStyle(document.getElementById('app'));
+  const h = Math.ceil(col.offsetHeight + parseFloat(pad.paddingTop) + parseFloat(pad.paddingBottom)), b = Math.round(bar.getBoundingClientRect().top);
+  if (h === fitWindow.h && b === fitWindow.b) return;
+  const was = fitWindow.b == null ? b : fitWindow.b;
+  fitWindow.h = h; fitWindow.b = b;
+  fitting = fitting.then(async () => {
+    const f = window.devicePixelRatio || 1, at = await shell.outerPosition();
+    let y = at.y + Math.round((was - b) * f);
+    await shell.setSize(new dpi.PhysicalSize(Math.round(1060 * f), Math.round(h * f)));
+    try { const mon = await T.window.currentMonitor(); if (mon) y = Math.max(mon.position.y, Math.min(y, mon.position.y + mon.size.height - Math.round(h * f))); } catch (e) { /* no monitor known */ }
+    await shell.setPosition(new dpi.PhysicalPosition(at.x, y));
+  }).catch(() => {});
+}
+// In the floating bar, anything that is not a control moves the window.
+document.addEventListener('mousedown', (e) => { if (shell && e.button === 0 && !e.target.closest('button, input, select, textarea, a, [data-act], [data-chg]')) { e.preventDefault(); shell.startDragging(); } });
+document.addEventListener('click', (e) => { const el = e.target.closest('[data-act]'); if (el && acts[el.dataset.act]) acts[el.dataset.act](); });
+document.addEventListener('change', (e) => { const el = e.target.closest('[data-chg]'); if (el && acts[el.dataset.chg]) acts[el.dataset.chg](el.value); });
+document.addEventListener('input', (e) => { if (e.target.id === 'q') set({ query: e.target.value, sel: 0, armed: null }); });
+document.addEventListener('keydown', (e) => {
+  if (!S) return;
+  const inQ = e.target.id === 'q', k = e.key;
+  if (e.target.closest && e.target.closest('.form')) {
+    if (k === 'Escape') { e.preventDefault(); if (ui.edit) set({ edit: null }); else e.target.blur(); }
+    else if (k === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); saveEdit(); }
+    return;
+  }
+  if ((e.metaKey || e.ctrlKey) && k.toLowerCase() === 'k') { e.preventDefault(); document.getElementById('q').focus(); return; }
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (inQ && ui.query !== '') {
+    const found = render.found || [];
+    if (k === 'ArrowDown') { e.preventDefault(); set({ sel: Math.min(found.length - 1, ui.sel + 1), armed: null }); }
+    else if (k === 'ArrowUp') { e.preventDefault(); set({ sel: Math.max(0, ui.sel - 1), armed: null }); }
+    else if (k === 'Enter') { e.preventDefault(); runResult(found[ui.sel]); }
+    else if (k === 'Escape') { e.preventDefault(); if (!shell) e.target.blur(); set({ query: '', sel: 0, armed: null }); }
+    return;
+  }
+  if (k === 'Enter' && e.target.tagName === 'BUTTON') return;
+  const done = () => e.preventDefault();
+  if (k >= '1' && k <= String(TABS.length)) { done(); go(TABS[+k - 1])(); }
+  else if (k === 'ArrowRight' || k === 'ArrowLeft') { done(); go(TABS[(TABS.indexOf(ui.tab) + (k === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length])(); }
+  else if (k === 'Enter') { done(); if (!ui.bottom) panels({ bottom: true }); else if (render.move && render.move.run && !ui.busy) render.move.run(); }
+  else if (k === '[') { done(); panels({ top: !(ui.top || ui.settings || ui.detail), settings: false, edit: null, detail: null }); }
+  else if (k === ']') { done(); panels({ bottom: !ui.bottom }); }
+  else if (k === '\\') { done(); const open = ui.top || ui.bottom || ui.settings || ui.detail; panels({ top: !open, bottom: !open, settings: false, edit: null, detail: null }); }
+  else if (k === '/') { done(); document.getElementById('q').focus(); }
+  else if (k === ',') { done(); set({ settings: !ui.settings, edit: null, confirm: null, detail: null }); }
+  else if (k === 'Escape' && inQ && !shell) { done(); e.target.blur(); }
+  else if (k === 'Escape') { done(); if (ui.confirm) set({ confirm: null }); else if (ui.edit) set({ edit: null }); else if (ui.settings) set({ settings: false }); else if (ui.detail) set({ detail: null }); else if (ui.inspect) set({ inspect: null }); else if (shell) hideBar(); else panels({ top: !ui.top }); }
+  else if (inQ) return;
+  else if (k === 'u' || k === 'U') { if (S.can_undo) { done(); undo(); } }
+  else if (k === 't' || k === 'T') { done(); toggleTheme(); }
+});
+
+(function start() {
+  let theme = null;
+  try { theme = localStorage.getItem('hotroute-theme'); } catch (e) { /* storage is off */ }
+  document.documentElement.dataset.theme = theme || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+  if (shell) {
+    document.documentElement.classList.add('float');
+    // Each time the bar is opened: fresh data, and the cursor in the search box.
+    window.addEventListener('focus', () => { set({ query: '', sel: 0, armed: null }); load(); const q = document.getElementById('q'); if (q) q.focus(); });
+  }
+  // Which panels are open is remembered; ?panels=none|top|bottom|both sets it for one visit.
+  let kept = new URLSearchParams(location.search).get('panels');
+  try { kept = kept || localStorage.getItem('hotroute-panels'); } catch (e) { /* storage is off */ }
+  if (kept) { ui.top = ['both', 'top', 't', 'tb'].includes(kept); ui.bottom = ['both', 'bottom', 'b', 'tb'].includes(kept); }
+  render(); load();
+  setInterval(() => { if (!document.hidden && !ui.busy) load(); }, 2000);
+})();
+</script>
+</body>
+</html>

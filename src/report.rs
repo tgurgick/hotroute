@@ -36,16 +36,27 @@ struct InUse {
 }
 
 #[derive(Default)]
-struct Compared {
-    runs: usize,
-    failed: usize,
-    held: usize,
-    worse: usize,
-    unjudged: usize,
-    candidate_cost: f64,
-    original_cost: f64,
-    priced: usize,
-    worse_reasons: Vec<String>,
+pub struct Compared {
+    pub runs: usize,
+    pub failed: usize,
+    pub held: usize,
+    pub worse: usize,
+    pub unjudged: usize,
+    pub candidate_cost: f64,
+    pub original_cost: f64,
+    pub priced: usize,
+    pub worse_reasons: Vec<String>,
+    /// `(turn id, run id)` of replays that did worse.
+    pub worse_runs: Vec<(String, String)>,
+    /// Time taken, for replays where both sides were timed.
+    pub candidate_ms: Vec<f64>,
+    pub original_ms: Vec<f64>,
+}
+
+impl Compared {
+    pub fn cost_ratio(&self) -> Option<f64> {
+        (self.priced > 0 && self.original_cost > 0.0).then(|| self.candidate_cost / self.original_cost)
+    }
 }
 
 pub struct Report {
@@ -53,7 +64,7 @@ pub struct Report {
     pub suggestions: Vec<Suggestion>,
 }
 
-fn median(values: &mut [f64]) -> Option<f64> {
+pub fn median(values: &mut [f64]) -> Option<f64> {
     if values.is_empty() {
         return None;
     }
@@ -73,7 +84,7 @@ fn lower_bound(successes: usize, n: usize) -> f64 {
     (centre - margin) / (1.0 + z * z / n_f)
 }
 
-fn confidence(held: usize, judged: usize) -> &'static str {
+pub fn confidence(held: usize, judged: usize) -> &'static str {
     let low = lower_bound(held, judged);
     if judged >= 20 && low >= 0.8 {
         "high"
@@ -89,6 +100,102 @@ pub const MIN_JUDGED: usize = 5;
 /// Dollars, with enough digits to show a fraction of a cent.
 pub fn money(usd: f64) -> String {
     if usd != 0.0 && usd.abs() < 0.01 { format!("${usd:.5}") } else { format!("${usd:.4}") }
+}
+
+/// `(route, kind of work, original model, candidate model)`.
+pub type ComparedKey = (String, String, String, String);
+
+/// What replays showed for each candidate, counting a turn replayed to the
+/// same model more than once only once: the latest.
+pub fn compare(
+    turns: &[Turn],
+    served: &HashMap<String, Served>,
+    runs: &[Run],
+    judgments: &[Judgment],
+) -> BTreeMap<ComparedKey, Compared> {
+    let by_turn: HashMap<&str, &Turn> = turns.iter().map(|t| (t.turn_id.as_str(), t)).collect();
+    let task_of = |t: &Turn| t.features.as_ref().map_or("other".to_string(), |f| f.task_type.clone());
+    let mut deciding: HashMap<&str, &Judgment> = HashMap::new();
+    for j in judgments {
+        // The model judge, when there is one, outranks the structural check.
+        let better = match deciding.get(j.run_id.as_str()) {
+            None => true,
+            Some(current) => j.judge.starts_with("model:") && !current.judge.starts_with("model:"),
+        };
+        if better {
+            deciding.insert(&j.run_id, j);
+        }
+    }
+    let mut compared: BTreeMap<(String, String, String, String), Compared> = BTreeMap::new();
+    // A turn replayed to the same model more than once counts once: the latest.
+    let mut latest: BTreeMap<(&str, &str), &Run> = BTreeMap::new();
+    for run in runs {
+        latest.insert((run.turn_id.as_str(), run.model.as_str()), run);
+    }
+    for run in latest.into_values() {
+        let Some(turn) = by_turn.get(run.turn_id.as_str()) else { continue };
+        let original = run.original_model.clone().unwrap_or_else(|| turn.decision.selected_model.clone());
+        let row = compared
+            .entry((turn.decision.route.clone(), task_of(turn), original, run.model.clone()))
+            .or_default();
+        row.runs += 1;
+        let run_served = served.get(&run.run_id);
+        if run_served.is_none_or(|s| s.status != "ok") {
+            row.failed += 1;
+            continue;
+        }
+        match deciding.get(run.run_id.as_str()).and_then(|j| j.held_up().map(|h| (h, *j))) {
+            Some((true, _)) => row.held += 1,
+            Some((false, j)) => {
+                row.worse += 1;
+                if row.worse_reasons.len() < 2 {
+                    row.worse_reasons.push(j.reason.clone());
+                }
+                row.worse_runs.push((run.turn_id.clone(), run.run_id.clone()));
+            }
+            None => row.unjudged += 1,
+        }
+        if let (Some(c), Some(o)) = (
+            run_served.and_then(|s| s.cost_usd),
+            served.get(&run.turn_id).and_then(|s| s.cost_usd),
+        ) {
+            row.candidate_cost += c;
+            row.original_cost += o;
+            row.priced += 1;
+        }
+        if let (Some(c), Some(o)) = (
+            run_served.and_then(|s| s.duration_ms),
+            served.get(&run.turn_id).and_then(|s| s.duration_ms),
+        ) {
+            row.candidate_ms.push(c);
+            row.original_ms.push(o);
+        }
+    }
+
+    compared
+}
+
+/// Where a candidate stands: `same`, `few`, `suggest`, `keep`, `not_cheaper`
+/// or `unclear`.
+pub fn standing(row: &Compared, original: &str, candidate: &str) -> &'static str {
+    let judged = row.held + row.worse;
+    if candidate == original {
+        return "same";
+    }
+    if judged < MIN_JUDGED {
+        return "few";
+    }
+    let rate = row.held as f64 / judged as f64;
+    let cheaper = row.cost_ratio().is_none_or(|r| r < 0.8);
+    if rate >= 0.9 && cheaper {
+        "suggest"
+    } else if rate < 0.7 {
+        "keep"
+    } else if !cheaper {
+        "not_cheaper"
+    } else {
+        "unclear"
+    }
 }
 
 pub fn build(store: &Store) -> Result<Report> {
@@ -175,54 +282,7 @@ pub fn build(store: &Store) -> Result<Report> {
     }
 
     // ---- Replays
-    let mut deciding: HashMap<&str, &Judgment> = HashMap::new();
-    for j in &judgments {
-        // The model judge, when there is one, outranks the structural check.
-        let better = match deciding.get(j.run_id.as_str()) {
-            None => true,
-            Some(current) => j.judge.starts_with("model:") && !current.judge.starts_with("model:"),
-        };
-        if better {
-            deciding.insert(&j.run_id, j);
-        }
-    }
-    let mut compared: BTreeMap<(String, String, String, String), Compared> = BTreeMap::new();
-    // A turn replayed to the same model more than once counts once: the latest.
-    let mut latest: BTreeMap<(&str, &str), &Run> = BTreeMap::new();
-    for run in &runs {
-        latest.insert((run.turn_id.as_str(), run.model.as_str()), run);
-    }
-    for run in latest.into_values() {
-        let Some(turn) = by_turn.get(run.turn_id.as_str()) else { continue };
-        let original = run.original_model.clone().unwrap_or_else(|| turn.decision.selected_model.clone());
-        let row = compared
-            .entry((turn.decision.route.clone(), task_of(turn), original, run.model.clone()))
-            .or_default();
-        row.runs += 1;
-        let run_served = served.get(&run.run_id);
-        if run_served.is_none_or(|s| s.status != "ok") {
-            row.failed += 1;
-            continue;
-        }
-        match deciding.get(run.run_id.as_str()).and_then(|j| j.held_up().map(|h| (h, *j))) {
-            Some((true, _)) => row.held += 1,
-            Some((false, j)) => {
-                row.worse += 1;
-                if row.worse_reasons.len() < 2 {
-                    row.worse_reasons.push(j.reason.clone());
-                }
-            }
-            None => row.unjudged += 1,
-        }
-        if let (Some(c), Some(o)) = (
-            run_served.and_then(|s| s.cost_usd),
-            served.get(&run.turn_id).and_then(|s| s.cost_usd),
-        ) {
-            row.candidate_cost += c;
-            row.original_cost += o;
-            row.priced += 1;
-        }
-    }
+    let compared = compare(&turns, &served, &runs, &judgments);
 
     let mut suggestions = Vec::new();
     let mut notes = Vec::new();
@@ -231,7 +291,7 @@ pub fn build(store: &Store) -> Result<Report> {
     }
     for ((route, task, original, candidate), row) in &compared {
         let judged = row.held + row.worse;
-        let cost_ratio = (row.priced > 0 && row.original_cost > 0.0).then(|| row.candidate_cost / row.original_cost);
+        let cost_ratio = row.cost_ratio();
         out.push_str(&format!("  {route} / {task}: {candidate} in place of {original}\n"));
         let turns_word = |n: usize| if n == 1 { "turn" } else { "turns" };
         let mut line = format!("    did as well on {} of {judged} judged {}", row.held, turns_word(judged));

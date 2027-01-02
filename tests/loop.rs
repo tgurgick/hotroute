@@ -383,7 +383,7 @@ async fn a_judge_model_ranks_text_answers_whichever_order_it_sees_them() {
 }
 
 #[tokio::test]
-async fn metadata_capture_keeps_usage_and_signals_but_cannot_be_replay() {
+async fn metadata_capture_keeps_usage_and_signals_but_cannot_be_replayed() {
     let rig = Rig::new("metadata", false).await;
     let store = rig.store();
     rig.turn(0, &session(0), ask("Update the docs."), &tool_call("ls")).await;

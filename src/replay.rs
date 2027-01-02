@@ -217,7 +217,13 @@ pub async fn run_one(
     match (&original_response, &candidate_response) {
         (Some(a), Some(b)) => {
             judgments.push(judge::structural(&run_id, &turn.turn_id, a, b));
-            if let Some(judge_model) = &config.judge.model {
+            if config.jev.as_ref().is_some_and(|j| j.judge) {
+                let full = store.rebuild_request(turn)?;
+                match judge::by_jev(config, &run_id, &turn.turn_id, &full, a, b).await {
+                    Ok(j) => judgments.push(j),
+                    Err(e) => note = Some(format!("Jev could not judge: {e:#}")),
+                }
+            } else if let Some(judge_model) = &config.judge.model {
                 let full = store.rebuild_request(turn)?;
                 match judge::by_model(http, config, judge_model, &run_id, &turn.turn_id, &full, a, b).await {
                     Ok(j) => judgments.push(j),

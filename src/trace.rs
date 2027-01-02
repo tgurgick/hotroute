@@ -10,6 +10,7 @@ use crate::capture::{SessionRecord, Store, Turn};
 fn explain(reason: &str) -> &'static str {
     match reason {
         "alias" => "this route is a fixed name for one model",
+        "session_pin" => "this session was already on this model, and staying on it keeps the provider cache warm",
         "task_rule" => "the route table fixes a model for this kind of work",
         "repeated_failure" => "the same tool kept failing, so the work moved to the capable model",
         "critical_failure" => "a tool failed badly, so the work moved to the capable model",
